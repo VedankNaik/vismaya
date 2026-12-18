@@ -10,7 +10,76 @@ test('opens the comparison view and reports the active renderer', async ({ page 
   await expect(graphics).toContainText(/\d+\.\d ms/)
 })
 
-test('steps through each approach and holds the drop at contact', async ({ page }) => {
+test('the stone darkens under the falling drop on the first contact frame', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Stone' }).click()
+  // A narrow strip of ground just below the ball in the 1280 × 720 comparison view.
+  const capture = async () => PNG.sync.read(await page.screenshot({
+    clip: { x: 400, y: 499, width: 128, height: 6 },
+  }))
+  const dry = await capture()
+  const slider = page.getByRole('slider')
+  for (let i = 0; i < 17; i++) await slider.press('ArrowRight')
+  await expect(page.getByLabel('Scene time', { exact: true })).toHaveText('0.142 s')
+  const before = await capture()
+  await page.getByRole('button', { name: 'Step forward' }).click()
+  await expect(page.getByLabel('Drop state')).toHaveText('Stone contact')
+  const impact = await capture()
+  const darkened = (shot: PNG) => {
+    let count = 0
+    for (let i = 1; i < shot.data.length; i += 4) {
+      if (dry.data[i] - shot.data[i] > 35) count++
+    }
+    return count
+  }
+  expect(darkened(before)).toBeLessThan(5)
+  expect(darkened(impact)).toBeGreaterThan(200)
+  expect(Math.abs(landingPoint(dry, impact).x - dry.width / 2)).toBeLessThan(5)
+  await slider.press('End')
+  expect(darkened(await capture())).toBeGreaterThan(darkened(impact))
+})
+
+test('the mark spreads, holds while paused and replays without disturbing the puddle', async ({ page }) => {
+  await page.goto('/')
+  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const slider = page.getByRole('slider')
+  const time = page.getByLabel('Scene time', { exact: true })
+  // Include dry stone on both sides of the impact and the reflected sky to its right.
+  const capture = async () => PNG.sync.read(await page.screenshot({
+    clip: { x: 340, y: 470, width: 700, height: 64 },
+  }))
+  await button('Stone').click()
+  const dry = await capture()
+  await slider.press('End')
+  await expect(time).toHaveText('0.250 s')
+  const soaked = await capture()
+  const changed = (a: PNG, b: PNG, left = 0, right = a.width) => {
+    let count = 0
+    for (let y = 0; y < a.height; y++) {
+      for (let x = left; x < right; x++) {
+        const i = (y * a.width + x) * 4 + 1
+        if (Math.abs(a.data[i] - b.data[i]) > 20) count++
+      }
+    }
+    return count
+  }
+  expect(changed(dry, soaked, 70, 180)).toBeGreaterThan(1000)
+  expect(changed(dry, soaked, 0, 70) + changed(dry, soaked, 180)).toBeLessThan(10)
+  await button('Slow motion').click()
+  await button('Replay').click()
+  await page.getByText('Stone contact').waitFor()
+  await button('Pause').press('Enter')
+  const paused = await capture()
+  await page.waitForTimeout(300)
+  expect(changed(paused, await capture())).toBeLessThan(10)
+  await button('Play').click()
+  await expect(button('Replay')).toBeVisible()
+  expect(changed(soaked, await capture())).toBeLessThan(10)
+  await button('Reset').click()
+  expect(changed(dry, await capture())).toBeLessThan(10)
+})
+
+test('steps through each approach to contact', async ({ page }) => {
   await page.goto('/')
   await page.setViewportSize({ width: 800, height: 500 })
   const step = page.getByRole('button', { name: 'Step forward' })
@@ -25,7 +94,11 @@ test('steps through each approach and holds the drop at contact', async ({ page 
     await step.click()
     await expect(time).toHaveText('0.150 s')
     await expect(state).toHaveText(`${surface} contact`)
-    await expect(step).toBeDisabled()
+    if (surface === 'Puddle') await expect(step).toBeDisabled()
+    else {
+      await step.click()
+      await expect(time).toHaveText('0.158 s')
+    }
   }
 })
 
@@ -86,10 +159,12 @@ test('the visible landing stays in place at both speeds on a short screen', asyn
     await page.getByRole('button', { name: 'Normal speed' }).click()
     await page.getByRole('button', { name: 'Play', exact: true }).click()
     await expect(page.getByText(surface + ' contact')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible()
     const normal = landingPoint(ground, await capture())
     await page.getByRole('button', { name: 'Slow motion' }).click()
     await page.getByRole('button', { name: 'Replay' }).click()
     await expect(page.getByText(surface + ' contact')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible()
     const slow = landingPoint(ground, await capture())
     expect(Math.hypot(normal.x - slow.x, normal.y - slow.y)).toBeLessThan(2)
     const readout = await page.getByLabel('Scene time').boundingBox()
