@@ -21,10 +21,11 @@ function fissure(ctx: CanvasRenderingContext2D, x: number, y: number, dx: number
 
 // Layer the fine grain and coarser mineral patches once, outside the render loop.
 export function stoneTextures() {
-  const stone = createCanvasContext(1024)
-  const weathering = createCanvasContext(1024)
-  const noise = createCanvasContext(1024)
-  const pixels = noise.createImageData(1024, 1024)
+  const resolution = 1024
+  const stone = createCanvasContext(resolution)
+  const weathering = createCanvasContext(resolution)
+  const noise = createCanvasContext(resolution)
+  const pixels = noise.createImageData(resolution, resolution)
   MathUtils.seededRandom(92)
   for (let i = 0; i < pixels.data.length; i += 4) {
     const shade = MathUtils.seededRandom() * 255
@@ -32,17 +33,17 @@ export function stoneTextures() {
     pixels.data[i + 3] = 255
   }
   noise.putImageData(pixels, 0, 0)
-  for (let size = 4; size <= 1024; size *= 2) {
-    stone.globalAlpha = size === 4 ? 1 : size < 128 ? 0.16 : 0.3
-    stone.drawImage(noise.canvas, 0, 0, size, size, 0, 0, 1024, 1024)
-    if (size <= 128) {
-      weathering.globalAlpha = size === 4 ? 1 : 0.23
-      weathering.drawImage(noise.canvas, 0, 0, size, size, 0, 0, 1024, 1024)
-    }
+  function layer(ctx: CanvasRenderingContext2D, size: number, opacity: number) {
+    ctx.globalAlpha = size === 4 ? 1 : opacity
+    ctx.drawImage(noise.canvas, 0, 0, size, size, 0, 0, resolution, resolution)
+  }
+  for (let size = 4; size <= resolution; size *= 2) {
+    layer(stone, size, size < 128 ? 0.16 : 0.3)
+    if (size <= 128) layer(weathering, size, 0.23)
   }
   for (let i = 0; i < 28; i++) {
-    const x = MathUtils.seededRandom() * 1024
-    const y = MathUtils.seededRandom() * 1024
+    const x = MathUtils.seededRandom() * resolution
+    const y = MathUtils.seededRandom() * resolution
     const angle = MathUtils.seededRandom() * Math.PI * 2
     const length = 32 + MathUtils.seededRandom() * 110
     weathering.beginPath()

@@ -9,6 +9,7 @@ import { reflectedSky, stoneTextures } from './daylight'
 export type Surface = 'Stone' | 'Puddle'
 export const contact = 0.15
 const absorptionTime = 0.1
+const compressionTime = 0.025
 const seed = 1
 const stoneHeight = 0.003
 
@@ -49,8 +50,8 @@ export function createScene() {
   ground.computeVertexNormals()
   const stone = new MeshStandardNodeMaterial({ roughness: 0.9 })
   const dropCenter = uniform(new Vector3())
-  const beadHeight = uniform(1)
-  const shade = mix(1, smoothstep(0.004, 0.009, distance(positionWorld, dropCenter)), beadHeight.mul(0.64))
+  const beadScaleY = uniform(1)
+  const shade = mix(1, smoothstep(0.004, 0.009, distance(positionWorld, dropCenter)), beadScaleY.mul(0.64))
   const maps = stoneTextures()
   const uv = positionWorld.xz.mul(2.4).add(0.5)
   const grain = texture(maps.grain, uv).r
@@ -94,9 +95,10 @@ export function createScene() {
     const height = onStone ? stoneHeight : 0
     const soaking = onStone && time >= contact
     const progress = soaking ? Math.min(1, (time - contact) / absorptionTime) : 0
-    // Compress the bead against the stone, then leave only the absorbed water.
-    const thickness = Math.max(0, 1 - progress * 4)
-    beadHeight.value = thickness
+    // Subtract from the end time so the last tick cannot leave a coplanar sliver.
+    const remaining = contact + compressionTime - time
+    const thickness = soaking ? Math.max(0, remaining / compressionTime) : 1
+    beadScaleY.value = thickness
     drop.visible = thickness > 0
     drop.scale.y = thickness
     drop.position.set(onStone ? -offset : offset, height + gap + radius * thickness, 0)
