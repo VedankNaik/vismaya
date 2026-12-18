@@ -1,6 +1,6 @@
 # Monsoon rain playground
 
-Follow [one falling drop](https://github.com/VedankNaik/vismaya/issues/2) and watch it [darken dry stone](https://github.com/VedankNaik/vismaya/issues/3). Puddle playback still stops at contact.
+Follow [one falling drop](https://github.com/VedankNaik/vismaya/issues/2) and watch it [darken dry stone](https://github.com/VedankNaik/vismaya/issues/3) or [bend the sky reflected in a puddle](https://github.com/VedankNaik/vismaya/issues/4).
 
 ## Launch
 
@@ -9,8 +9,8 @@ From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen
 ## Repeat a fall
 
 1. Choose **Stone** on the left or **Puddle** on the right. Either choice returns the drop to rest above that surface.
-2. Select **1×** for normal speed or **1/16×** for slow motion. Press **Play**. Press again to pause or resume. Stone playback holds at 0.250 s. Press **Replay** to repeat.
-3. From the start, press **Step forward** 17 times. At 0.142 s the drop should still be airborne. Step once more to inspect contact at 0.150 s. On stone, keep stepping to see the bead flatten and the mark spread. Scrub back before contact to see the same spot dry again.
+2. Select **1×** for normal speed or **1/16×** for slow motion. Press **Play**. Press again to pause or resume. Playback holds at 0.250 s on stone and 0.400 s on water. Press **Replay** to repeat.
+3. From the start, press **Step forward** 17 times. At 0.142 s the drop should still be airborne. Step once more to inspect contact at 0.150 s. Keep stepping to see the wet mark spread on stone or the reflected canopy bend around the ripple. Scrub back before contact to restore dry stone and still water.
 4. **Reset** restores stone, 1× and scene time zero. Seed 1, fixed daylight, still air and the comparison camera are constant. Each run starts with no earlier contacts.
 
 The studio samples the drop directly from scene time using [NASA Glenn’s free fall model](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/free-falling-objects/). This short fall uses a constant 9.81 m/s² and ignores air resistance. The drop starts about 11 cm above the selected surface. Its 4 mm radius is exaggerated for inspection. The fixed camera uses a procedural sky, a simplified lens effect and a contact shadow. The stone is flat around its landing point, 3 mm above the standing water.
@@ -18,6 +18,21 @@ The studio samples the drop directly from scene time using [NASA Glenn’s free 
 ## Checks
 
 Run `pnpm exec playwright install --only-shell chromium` once for browser checks. Use `pnpm test` to exercise the controls and the failure screen, `pnpm typecheck` to check TypeScript and `pnpm build` to build the studio.
+
+### Puddle review on 18 December 2026
+
+The alternating arcs in [figure 1 of McKee and Tomé’s *Ripples from a Splashing Drop*](https://cdn.ima.org.uk/wp/wp-content/uploads/2018/04/Ripples-from-a-Splashing-Drop-from-MT-April-2018.pdf#page=1) guided the spacing and contrast. The playground tilts the water normal to reflect different parts of the sky. The leading ring starts 5.5 mm from the drop center and travels at 0.24 m/s. A damped 12 mm wave follows it. These values are visual approximations. The surface stays flat, the bead flattens over 25 ms and the shore clips the waves without reflecting them.
+
+Playwright review of `4f5558b` on Windows, muted, seed 1, still air, fixed daylight, comparison camera and 1280 × 720 drawing buffer. Matched local Chrome stills showed the following.
+
+| Scene time | What changed |
+| --- | --- |
+| 0.142 s | The bead hung above a smooth blue patch of sky framed by trees. |
+| 0.150 s | A bright lip and dark arc appeared directly under the bead. Water farther out stayed smooth. |
+| 0.250 s | The bead was gone. A narrow band of reflected foliage curved around the far crest. |
+| 0.400 s | The center was calm again. The outer ring reached the shore and its near edge passed behind the playback controls. The stone stayed dry. |
+
+At 1/16×, Chrome 159 on WebGPU reported 16.7 ms per frame. The thin canopy detail varied along the crest, with no obvious flicker in successive samples. Headless Chromium 160 on WebGL 2 reported 156.7 ms per frame. Screen capture sampled too few frames there to judge shimmer reliably. Use stepping on the fallback. Pause held the ripple, both speeds reproduced the final ring and reset restored still water. Only the comparison camera was available.
 
 ### Stone review on 18 December 2026
 
