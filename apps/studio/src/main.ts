@@ -1,6 +1,6 @@
 import { WebGPUBackend, WebGPURenderer, UnsignedByteType } from 'three/webgpu'
 import { setupPlayback } from './playback'
-import { createScene } from './scene'
+import { createScene } from '@vismaya/monsoon'
 
 async function start() {
   const canvas = document.querySelector('canvas')!
@@ -9,21 +9,17 @@ async function start() {
   document.querySelector('#backend')!.textContent =
     renderer.backend instanceof WebGPUBackend ? 'WebGPU' : 'WebGL 2'
 
-  const { scene, camera, placeDrop } = createScene()
+  const { scene, camera, frame, placeDrop } = createScene()
   let dirty = true
-  const advance = setupPlayback((x, y, z) => {
-    placeDrop(x, y, z)
+  const advance = setupPlayback((surface, time) => {
+    placeDrop(surface, time)
     dirty = true
   })
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
     dirty = true
     renderer.setSize(width, height, false)
-    camera.aspect = width / height
-    // Pull back for narrow or short screens, keeping both landings clear of the controls.
-    const scale = Math.max(1, 0.86 / camera.aspect, 470 / height)
-    camera.position.set(0, 0.047 + 0.123 * scale, 0.34 * scale)
-    camera.updateProjectionMatrix()
+    frame(width, height)
     document.querySelector('#resolution')!.textContent = `${canvas.width} × ${canvas.height}`
   }
   resize()

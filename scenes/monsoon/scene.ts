@@ -1,18 +1,28 @@
 import {
-  Vector3, DirectionalLight, HemisphereLight, Mesh, MeshStandardNodeMaterial,
+  MathUtils, Vector3, DirectionalLight, HemisphereLight, Mesh, MeshStandardNodeMaterial,
   PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, MeshBasicNodeMaterial,
 } from 'three/webgpu'
 import { color, mix, positionWorld, smoothstep, normalView, vec3, cameraPosition,
   vec2, texture, uniform, distance } from 'three/tsl'
 import { reflectedSky, stoneGrain } from './daylight'
 
-export const stoneHeight = 0.003
+export type Surface = 'Stone' | 'Puddle'
+export const contact = 0.15
+const seed = 1
+const stoneHeight = 0.003
 
 export function createScene() {
   const scene = new Scene()
   const camera = new PerspectiveCamera(32, 1, 0.01, 10)
-  camera.position.set(0, 0.17, 0.34)
-  camera.lookAt(0, 0.047, 0)
+  function frame(width: number, height: number) {
+    camera.aspect = width / height
+    // Keep both landing points clear of the controls on narrow or short screens.
+    const scale = Math.max(1, 0.86 / camera.aspect, 470 / height)
+    const targetHeight = 0.047
+    camera.position.set(0, targetHeight + 0.123 * scale, 0.34 * scale)
+    camera.lookAt(0, targetHeight, 0)
+    camera.updateProjectionMatrix()
+  }
 
   const sun = new DirectionalLight(0xffedd3, 2.6)
   sun.position.set(-3, 4, -2)
@@ -58,9 +68,16 @@ export function createScene() {
   const radius = 0.004
   const drop = new Mesh(new SphereGeometry(radius, 48, 32), dropMaterial)
   scene.add(drop)
-  function placeDrop(x: number, height: number, z: number) {
-    drop.position.set(x, height + radius, z)
+
+  // Both surfaces use the same seeded distance from the center.
+  const offset = 0.045 + 0.012 * MathUtils.seededRandom(seed)
+  function placeDrop(surface: Surface, time: number) {
+    const onStone = surface === 'Stone'
+    // Free fall from rest. End exactly when the bottom of the drop touches.
+    const gap = 0.5 * 9.81 * (contact ** 2 - Math.min(time, contact) ** 2)
+    const height = onStone ? stoneHeight : 0
+    drop.position.set(onStone ? -offset : offset, height + gap + radius, 0)
     dropCenter.value.copy(drop.position)
   }
-  return { scene, camera, placeDrop }
+  return { scene, camera, frame, placeDrop }
 }

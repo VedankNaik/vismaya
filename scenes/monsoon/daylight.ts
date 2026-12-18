@@ -1,6 +1,6 @@
 import { CanvasTexture, MathUtils, MirroredRepeatWrapping, SRGBColorSpace } from 'three/webgpu'
 
-function canvas(size: number) {
+function createCanvasContext(size: number) {
   const element = document.createElement('canvas')
   element.width = element.height = size
   return element.getContext('2d')!
@@ -8,8 +8,8 @@ function canvas(size: number) {
 
 // Layer coarse mottling and fine grain once, outside the render loop.
 export function stoneGrain() {
-  const stone = canvas(1024)
-  const noise = canvas(1024)
+  const stone = createCanvasContext(1024)
+  const noise = createCanvasContext(1024)
   const pixels = noise.createImageData(1024, 1024)
   MathUtils.seededRandom(92)
   for (let i = 0; i < pixels.data.length; i += 4) {
@@ -29,7 +29,7 @@ export function stoneGrain() {
 
 // A soft canopy frames the patch of daylight reflected by the still water.
 export function reflectedSky() {
-  const sky = canvas(768)
+  const sky = createCanvasContext(768)
   const gradient = sky.createLinearGradient(0, 0, 0, 768)
   gradient.addColorStop(0, '#497f96')
   gradient.addColorStop(0.53, '#c4e3eb')
@@ -37,7 +37,7 @@ export function reflectedSky() {
   gradient.addColorStop(1, '#71968b')
   sky.fillStyle = gradient
   sky.fillRect(0, 0, 768, 768)
-  const trees = canvas(768)
+  const trees = createCanvasContext(768)
   const random = MathUtils.seededRandom
   random(8)
   for (let i = 0; i < 130; i++) {

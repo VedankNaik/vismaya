@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "types": ["node"]
   },
-  "include": ["apps/studio/src", "tests", "playwright.config.ts"]
+  "include": ["apps/studio/src", "scenes/monsoon", "tests", "playwright.config.ts"]
 }

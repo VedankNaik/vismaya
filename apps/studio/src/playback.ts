@@ -1,20 +1,20 @@
-import { MathUtils } from 'three/webgpu'
-import { stoneHeight } from './scene'
+import { contact, type Surface } from '@vismaya/monsoon'
 
 const stepRate = 120
-const contact = 18 / stepRate
-const seed = 1
+const slowFactor = 16
 
-export function setupPlayback(placeDrop: (x: number, height: number, z: number) => void) {
+export function setupPlayback(placeDrop: (surface: Surface, time: number) => void) {
   const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
   const play = button('play')
   const step = button('step')
   const slider = document.querySelector('input')!
   const state = document.querySelector('[aria-label="Drop state"]')!
   const clock = document.querySelector('output')!
-  // A fixed seed samples one landing distance for both sides of the shoreline.
-  const offset = 0.045 + 0.012 * MathUtils.seededRandom(seed)
-  let surface: 'Stone' | 'Puddle' = 'Stone'
+  slider.max = String(contact * stepRate)
+  step.title = `Step forward (1/${stepRate} s)`
+  button('slow').title = `Slow motion (1/${slowFactor} speed)`
+  button('slow').textContent = `1/${slowFactor}×`
+  let surface: Surface = 'Stone'
   let slow = false
   let time = 0
   let playing = false
@@ -25,9 +25,7 @@ export function setupPlayback(placeDrop: (x: number, height: number, z: number) 
     playing = run && time < contact
     if (!playing) previous = undefined
     const onStone = surface === 'Stone'
-    // Free fall from rest. End exactly when the bottom of the drop touches.
-    const gap = 0.5 * 9.81 * (contact ** 2 - time ** 2)
-    placeDrop(onStone ? -offset : offset, gap + (onStone ? stoneHeight : 0), 0)
+    placeDrop(surface, time)
     button('stone').setAttribute('aria-pressed', String(onStone))
     button('puddle').setAttribute('aria-pressed', String(!onStone))
     button('normal').setAttribute('aria-pressed', String(!slow))
@@ -59,6 +57,6 @@ export function setupPlayback(placeDrop: (x: number, height: number, z: number) 
     if (!playing) return
     const delta = now - (previous ?? now)
     previous = now
-    show(time + delta / (slow ? 16000 : 1000), true)
+    show(time + delta / 1000 / (slow ? slowFactor : 1), true)
   }
 }

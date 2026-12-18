@@ -25,7 +25,7 @@
       <section aria-label="Drop playback" hidden>
         <div class="readout">
           <span aria-label="Drop state"></span>
-          <input type="range" aria-label="Inspect fall" min="0" max="18" value="0">
+          <input type="range" aria-label="Inspect fall" min="0" value="0">
           <output aria-label="Scene time"></output>
         </div>
         <div class="controls">
@@ -40,13 +40,13 @@
             <button id="play">
               <svg viewBox="0 0 24 24"><path class="play" d="M6 4v16l14-8Z"/><path class="pause" d="M6 5h4v14H6ZM14 5h4v14h-4Z"/></svg>
             </button>
-            <button id="step" aria-label="Step forward" title="Step forward (1/120 s)">
+            <button id="step" aria-label="Step forward">
               <svg viewBox="0 0 24 24"><path d="M5 5v14l10-7ZM19 5v14"/></svg>
             </button>
           </div>
           <div class="switch" role="group" aria-label="Playback speed">
             <button id="normal" aria-label="Normal speed" title="Normal speed">1×</button>
-            <button id="slow" aria-label="Slow motion" title="Slow motion (1/16 speed)">1/16×</button>
+            <button id="slow" aria-label="Slow motion"></button>
           </div>
         </div>
       </section>
