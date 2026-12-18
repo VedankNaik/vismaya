@@ -34,6 +34,8 @@ Playwright review of `4f5558b` on Windows, muted, seed 1, still air, fixed dayli
 
 At 1/16×, Chrome 159 on WebGPU reported 16.7 ms per frame. The thin canopy detail varied along the crest, with no obvious flicker in successive samples. Headless Chromium 160 on WebGL 2 reported 156.7 ms per frame. Screen capture sampled too few frames there to judge shimmer reliably. Use stepping on the fallback. Pause held the ripple, both speeds reproduced the final ring and reset restored still water. Only the comparison camera was available.
 
+On 19 December, a muted Playwright recheck of `b4c6b25` used the same framing and conditions. Headless Chromium 160 reported 186.7 ms per frame on WebGL 2 at 1/16×. To inspect shimmer, I advanced the browser clock in 32 ms increments and compared 15 local stills from 0.250 to 0.278 s. The thin reflection of the canopy varied in contrast but stayed on the moving crest without obvious flicker. By 0.400 s the earlier crest position showed clear sky again. Reset cleared the outer ring.
+
 ### Stone review on 18 December 2026
 
 The [dry and partly wet rock examples in Rendering of Wet Materials](https://graphics.ucsd.edu/~henrik/papers/rendering_wet_materials/) informed the contrast between exposed and damp stone. The studio uses seeded mineral patches and fine branching cracks. Wetting reduces the existing grain's reflectance. Local variations in the stone break up the edge. The drop flattens over 25 ms and the nominal wet radius grows from 9 to 13 mm over 100 ms. These are visual approximations for inspection. There is no fluid transport, drying or pooling.

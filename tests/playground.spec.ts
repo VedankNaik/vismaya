@@ -113,6 +113,27 @@ test('the reflected sky first bends directly under the drop at puddle contact', 
   expect(countChangedPixels(calm, spreading, { left: 135 })).toBeGreaterThan(40)
 })
 
+test('the reflected canopy travels across the sky patch and leaves calm water behind', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Puddle' }).click()
+  // Two strips of open sky on the far side of the landing point at 1280 × 720.
+  const near = captureRegion(page, { x: 735, y: 465, width: 140, height: 17 })
+  const far = captureRegion(page, { x: 735, y: 420, width: 140, height: 26 })
+  const nearSky = await near()
+  const farSky = await far()
+  const slider = page.getByRole('slider')
+  await slider.press('End')
+  for (let i = 0; i < 18; i++) await slider.press('ArrowLeft')
+  await expect(page.getByLabel('Scene time', { exact: true })).toHaveText('0.250 s')
+  // The dark foliage contrasts more strongly with the sky than the shading on the wave.
+  const canopy = { matches: (delta: number) => delta < -50 }
+  expect(countChangedPixels(nearSky, await near(), canopy)).toBeGreaterThan(20)
+  expect(countChangedPixels(farSky, await far())).toBeLessThan(5)
+  await slider.press('End')
+  expect(countChangedPixels(nearSky, await near())).toBeLessThan(5)
+  expect(countChangedPixels(farSky, await far(), canopy)).toBeGreaterThan(20)
+})
+
 test('steps through each approach to contact', async ({ page }) => {
   await page.goto('/')
   await page.setViewportSize({ width: 800, height: 500 })
