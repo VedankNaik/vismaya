@@ -1,4 +1,4 @@
-import { contact, type Surface } from '@vismaya/monsoon'
+import { contact, duration, type Surface } from '@vismaya/monsoon'
 
 const stepRate = 120
 const slowFactor = 16
@@ -10,7 +10,6 @@ export function setupPlayback(placeDrop: (surface: Surface, time: number) => voi
   const slider = document.querySelector('input')!
   const state = document.querySelector('[aria-label="Drop state"]')!
   const clock = document.querySelector('output')!
-  slider.max = String(contact * stepRate)
   step.title = `Step forward (1/${stepRate} s)`
   button('slow').title = `Slow motion (1/${slowFactor} speed)`
   button('slow').textContent = `1/${slowFactor}×`
@@ -21,8 +20,9 @@ export function setupPlayback(placeDrop: (surface: Surface, time: number) => voi
   let previous: number | undefined
 
   function show(seconds: number, run = false) {
-    time = Math.min(seconds, contact)
-    playing = run && time < contact
+    const end = duration(surface)
+    time = Math.min(seconds, end)
+    playing = run && time < end
     if (!playing) previous = undefined
     const onStone = surface === 'Stone'
     placeDrop(surface, time)
@@ -30,12 +30,13 @@ export function setupPlayback(placeDrop: (surface: Surface, time: number) => voi
     button('puddle').setAttribute('aria-pressed', String(!onStone))
     button('normal').setAttribute('aria-pressed', String(!slow))
     button('slow').setAttribute('aria-pressed', String(slow))
-    play.title = playing ? 'Pause' : time === contact ? 'Replay' : 'Play'
+    play.title = playing ? 'Pause' : time === end ? 'Replay' : 'Play'
     play.setAttribute('aria-label', play.title)
-    state.textContent = time === contact ? `${surface} contact` : 'Airborne'
+    state.textContent = time >= contact ? `${surface} contact` : 'Airborne'
     clock.value = `${time.toFixed(3)} s`
+    slider.max = String(end * stepRate)
     slider.valueAsNumber = Math.round(time * stepRate)
-    step.disabled = time === contact
+    step.disabled = time === end
   }
 
   button('stone').onclick = () => { surface = 'Stone'; show(0) }
@@ -48,8 +49,8 @@ export function setupPlayback(placeDrop: (surface: Surface, time: number) => voi
     show(0)
   }
   slider.oninput = () => show(slider.valueAsNumber / stepRate)
-  step.onclick = () => show(time + 1 / stepRate)
-  play.onclick = () => show(time === contact ? 0 : time, !playing)
+  step.onclick = () => show((Math.floor(time * stepRate) + 1) / stepRate)
+  play.onclick = () => show(time === duration(surface) ? 0 : time, !playing)
   show(0)
   document.querySelector('section')!.hidden = false
 

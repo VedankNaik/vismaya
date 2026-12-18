@@ -4,12 +4,18 @@ import {
 } from 'three/webgpu'
 import { color, mix, positionWorld, smoothstep, normalView, vec3, cameraPosition,
   vec2, texture, uniform, distance } from 'three/tsl'
-import { reflectedSky, stoneGrain } from './daylight'
+import { reflectedSky, stoneTextures } from './daylight'
 
 export type Surface = 'Stone' | 'Puddle'
 export const contact = 0.15
+const absorptionTime = 0.1
+const compressionTime = 0.025
 const seed = 1
 const stoneHeight = 0.003
+
+export function duration(surface: Surface) {
+  return surface === 'Stone' ? contact + absorptionTime : contact
+}
 
 export function createScene() {
   const scene = new Scene()
@@ -44,11 +50,22 @@ export function createScene() {
   ground.computeVertexNormals()
   const stone = new MeshStandardNodeMaterial({ roughness: 0.9 })
   const dropCenter = uniform(new Vector3())
-  const shade = smoothstep(0.004, 0.009, distance(positionWorld, dropCenter)).mul(0.64).add(0.36)
-  const grain = texture(stoneGrain(), positionWorld.xz.mul(2.4).add(0.5)).r
-  const mineral = mix(color(0x302e28), color(0xbaa68a), smoothstep(0.22, 0.78, grain))
+  const beadScaleY = uniform(1)
+  const shade = mix(1, smoothstep(0.004, 0.009, distance(positionWorld, dropCenter)), beadScaleY.mul(0.64))
+  const maps = stoneTextures()
+  const uv = positionWorld.xz.mul(2.4).add(0.5)
+  const grain = texture(maps.grain, uv).r
+  const patches = texture(maps.patches, uv).r
+  const cracks = smoothstep(0.08, 0.26, patches).oneMinus()
+  const pigment = grain.add(patches.sub(0.5).mul(0.34)).sub(cracks.mul(0.23))
+  const mineral = mix(color(0x302e2b), color(0xbeaf99), smoothstep(0.2, 0.8, pigment))
   const edge = smoothstep(0, stoneHeight, positionWorld.y)
-  stone.colorNode = mineral.mul(edge.mul(0.7).add(0.3)).mul(shade)
+  // Vary the absorption front with the pores in the stone. Keep the grain underneath.
+  const wetRadius = uniform(0)
+  const reach = wetRadius.mul(pigment.oneMinus().add(0.5))
+  const fromImpact = distance(positionWorld.xz, dropCenter.xz)
+  const wet = smoothstep(0, 0.0015, reach.sub(fromImpact))
+  stone.colorNode = mineral.mul(edge.mul(0.7).add(0.3)).mul(shade).mul(mix(1, 0.23, wet))
 
   const puddle = new MeshBasicNodeMaterial()
   const ray = positionWorld.sub(cameraPosition)
@@ -76,8 +93,17 @@ export function createScene() {
     // Free fall from rest. End exactly when the bottom of the drop touches.
     const gap = 0.5 * 9.81 * (contact ** 2 - Math.min(time, contact) ** 2)
     const height = onStone ? stoneHeight : 0
-    drop.position.set(onStone ? -offset : offset, height + gap + radius, 0)
+    const soaking = onStone && time >= contact
+    const progress = soaking ? Math.min(1, (time - contact) / absorptionTime) : 0
+    // Subtract from the end time so the last tick cannot leave a coplanar sliver.
+    const remaining = contact + compressionTime - time
+    const thickness = soaking ? Math.max(0, remaining / compressionTime) : 1
+    beadScaleY.value = thickness
+    drop.visible = thickness > 0
+    drop.scale.y = thickness
+    drop.position.set(onStone ? -offset : offset, height + gap + radius * thickness, 0)
     dropCenter.value.copy(drop.position)
+    wetRadius.value = soaking ? 0.009 + 0.004 * Math.sqrt(progress) : 0
   }
   return { scene, camera, frame, placeDrop }
 }
