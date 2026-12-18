@@ -5,6 +5,17 @@ function captureRegion(page: Page, clip: { x: number, y: number, width: number, 
   return async () => PNG.sync.read(await page.screenshot({ clip }))
 }
 
+function changed(a: PNG, b: PNG, left = 0, right = a.width) {
+  let count = 0
+  for (let y = 0; y < a.height; y++) {
+    for (let x = left; x < right; x++) {
+      const i = (y * a.width + x) * 4 + 1
+      if (Math.abs(a.data[i] - b.data[i]) > 20) count++
+    }
+  }
+  return count
+}
+
 test('opens the comparison view and reports the active renderer', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('img', { name: /stone and puddle/i })).toBeVisible()
@@ -63,16 +74,6 @@ test('the mark spreads, holds while paused and replays without disturbing the pu
   await slider.press('End')
   await expect(time).toHaveText('0.250 s')
   const soaked = await capture()
-  const changed = (a: PNG, b: PNG, left = 0, right = a.width) => {
-    let count = 0
-    for (let y = 0; y < a.height; y++) {
-      for (let x = left; x < right; x++) {
-        const i = (y * a.width + x) * 4 + 1
-        if (Math.abs(a.data[i] - b.data[i]) > 20) count++
-      }
-    }
-    return count
-  }
   expect(changed(dry, soaked, 70, 180)).toBeGreaterThan(1000)
   expect(changed(dry, soaked, 0, 70) + changed(dry, soaked, 180)).toBeLessThan(10)
   await button('Slow motion').click()
@@ -87,6 +88,34 @@ test('the mark spreads, holds while paused and replays without disturbing the pu
   expect(changed(soaked, await capture())).toBeLessThan(10)
   await button('Reset').click()
   expect(changed(dry, await capture())).toBeLessThan(10)
+})
+
+test('the reflected sky first bends directly under the drop at puddle contact', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Puddle' }).click()
+  // Just below the bead in the comparison view. A shadow alone cannot brighten the sky.
+  const capture = captureRegion(page, { x: 715, y: 509, width: 200, height: 48 })
+  const calm = await capture()
+  const brightened = (shot: PNG) => {
+    let count = 0
+    for (let i = 1; i < shot.data.length; i += 4) {
+      if (shot.data[i] - calm.data[i] > 12) count++
+    }
+    return count
+  }
+  const slider = page.getByRole('slider')
+  for (let i = 0; i < 17; i++) await slider.press('ArrowRight')
+  expect(brightened(await capture())).toBeLessThan(5)
+  await page.getByRole('button', { name: 'Step forward' }).click()
+  await expect(page.getByLabel('Scene time', { exact: true })).toHaveText('0.150 s')
+  const impact = await capture()
+  expect(brightened(impact)).toBeGreaterThan(40)
+  expect(Math.abs(landingPoint(calm, impact).x - calm.width / 2)).toBeLessThan(6)
+  expect(changed(calm, impact, 0, 65) + changed(calm, impact, 135)).toBeLessThan(5)
+  for (let i = 0; i < 6; i++) await slider.press('ArrowRight')
+  const spreading = await capture()
+  expect(changed(calm, spreading, 0, 65)).toBeGreaterThan(40)
+  expect(changed(calm, spreading, 135)).toBeGreaterThan(40)
 })
 
 test('steps through each approach to contact', async ({ page }) => {
@@ -104,42 +133,48 @@ test('steps through each approach to contact', async ({ page }) => {
     await step.click()
     await expect(time).toHaveText('0.150 s')
     await expect(state).toHaveText(`${surface} contact`)
-    if (surface === 'Puddle') await expect(step).toBeDisabled()
-    else {
-      await step.click()
-      await expect(time).toHaveText('0.158 s')
-    }
+    await expect(step).toBeEnabled()
+    await step.click()
+    await expect(time).toHaveText('0.158 s')
   }
 })
 
-test('pauses, reproduces contact at both speeds and resets the review', async ({ page }) => {
+test('a paused ripple holds, replays at both speeds and resets without wetting stone', async ({ page }) => {
   await page.goto('/')
   await page.setViewportSize({ width: 800, height: 500 })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const time = page.getByLabel('Scene time', { exact: true })
   const state = page.getByLabel('Drop state')
   await button('Puddle').click()
+  // Both landing sites, above the controls at 800 × 500.
+  const capture = captureRegion(page, { x: 200, y: 300, width: 520, height: 80 })
+  const calm = await capture()
   await button('Slow motion').click()
   await button('Play').click()
-  await expect(time).not.toHaveText('0.000 s')
+  await expect(state).toHaveText('Puddle contact')
   await button('Pause').press('Enter')
   const paused = await time.innerText()
-  await expect(state).toHaveText('Airborne')
+  const frozen = await capture()
+  expect(changed(calm, frozen, 200)).toBeGreaterThan(20)
   await page.waitForTimeout(300)
   await expect(time).toHaveText(paused)
+  expect(changed(frozen, await capture())).toBeLessThan(10)
   await button('Play').click()
-  await expect(state).toHaveText('Puddle contact')
-  await expect(time).toHaveText('0.150 s')
+  await expect(button('Replay')).toBeVisible()
+  const spread = await capture()
+  expect(changed(calm, spread, 200)).toBeGreaterThan(300)
+  expect(changed(calm, spread, 0, 180)).toBeLessThan(10)
   await button('Normal speed').click()
   await button('Replay').click()
-  await expect(state).toHaveText('Puddle contact')
-  await expect(time).toHaveText('0.150 s')
+  await expect(button('Replay')).toBeVisible()
+  expect(changed(spread, await capture())).toBeLessThan(10)
   await button('Slow motion').click()
   await button('Reset').click()
   await expect(button('Stone')).toHaveAttribute('aria-pressed', 'true')
   await expect(button('Normal speed')).toHaveAttribute('aria-pressed', 'true')
   await expect(time).toHaveText('0.000 s')
   await expect(state).toHaveText('Airborne')
+  expect(changed(calm, await capture())).toBeLessThan(10)
 })
 
 

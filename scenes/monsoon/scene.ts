@@ -3,18 +3,19 @@ import {
   PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, MeshBasicNodeMaterial,
 } from 'three/webgpu'
 import { color, mix, positionWorld, smoothstep, normalView, vec3, cameraPosition,
-  vec2, texture, uniform, distance } from 'three/tsl'
+  vec2, texture, uniform, distance, reflect } from 'three/tsl'
 import { reflectedSky, stoneTextures } from './daylight'
 
 export type Surface = 'Stone' | 'Puddle'
 export const contact = 0.15
 const absorptionTime = 0.1
+const rippleTime = 0.25
 const compressionTime = 0.025
 const seed = 1
 const stoneHeight = 0.003
 
 export function duration(surface: Surface) {
-  return surface === 'Stone' ? contact + absorptionTime : contact
+  return contact + (surface === 'Stone' ? absorptionTime : rippleTime)
 }
 
 export function createScene() {
@@ -68,11 +69,23 @@ export function createScene() {
   stone.colorNode = mineral.mul(edge.mul(0.7).add(0.3)).mul(shade).mul(mix(1, 0.23, wet))
 
   const puddle = new MeshBasicNodeMaterial()
-  const ray = positionWorld.sub(cameraPosition)
-  const skyUV = ray.xy.div(ray.z).mul(vec2(-0.83, 1.25)).add(vec2(0.5, 0))
+  // A traveling crest with weaker trailing waves tilts the reflected view of the sky.
+  const rippleRadius = uniform(0)
+  const rippleStrength = uniform(0)
+  const radial = positionWorld.xz.sub(dropCenter.xz).div(fromImpact.max(0.004))
+  const behind = rippleRadius.sub(fromImpact)
+  const envelope = smoothstep(-0.004, 0, behind).mul(smoothstep(0, 0.023, behind).oneMinus())
+  const slope = behind.mul(2 * Math.PI / 0.012).cos().mul(envelope).mul(rippleStrength)
+  const tilt = radial.mul(slope)
+  const normal = vec3(tilt.x, 1, tilt.y).normalize()
+  const ray = positionWorld.sub(cameraPosition).normalize()
+  const reflected = reflect(ray, normal)
+  const skyUV = reflected.xy.div(reflected.z).mul(vec2(-0.83, -1.25)).add(vec2(0.5, 0))
   const skyMap = reflectedSky()
   const reflection = texture(skyMap, skyUV).rgb
-  puddle.colorNode = mix(color(0x143336).mul(grain), reflection, 0.72).mul(shade)
+  // The face tilted away from the viewer reflects more sky at grazing incidence.
+  const reflectance = ray.dot(normal).sub(ray.y).mul(1.8).add(0.72).clamp()
+  puddle.colorNode = mix(color(0x143336).mul(grain).mul(shade), reflection, reflectance)
   scene.add(new Mesh(ground, stone), new Mesh(new PlaneGeometry(8, 8).rotateX(-Math.PI / 2), puddle))
   const dropMaterial = new MeshBasicNodeMaterial()
   // Approximate the inverted view through a spherical lens and a bright sky rim.
@@ -93,16 +106,19 @@ export function createScene() {
     // Free fall from rest. End exactly when the bottom of the drop touches.
     const gap = 0.5 * 9.81 * (contact ** 2 - Math.min(time, contact) ** 2)
     const height = onStone ? stoneHeight : 0
+    const age = Math.max(0, time - contact)
     const soaking = onStone && time >= contact
-    const progress = soaking ? Math.min(1, (time - contact) / absorptionTime) : 0
+    const progress = soaking ? Math.min(1, age / absorptionTime) : 0
     // Subtract from the end time so the last tick cannot leave a coplanar sliver.
     const remaining = contact + compressionTime - time
-    const thickness = soaking ? Math.max(0, remaining / compressionTime) : 1
+    const thickness = time >= contact ? Math.max(0, remaining / compressionTime) : 1
     beadScaleY.value = thickness
     drop.visible = thickness > 0
     drop.scale.y = thickness
     drop.position.set(onStone ? -offset : offset, height + gap + radius * thickness, 0)
     dropCenter.value.copy(drop.position)
+    rippleRadius.value = 0.0055 + age * 0.24
+    rippleStrength.value = !onStone && time >= contact ? -0.105 / (1 + age * 3) : 0
     wetRadius.value = soaking ? 0.009 + 0.004 * Math.sqrt(progress) : 0
   }
   return { scene, camera, frame, placeDrop }
