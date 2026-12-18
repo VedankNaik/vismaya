@@ -1,0 +1,12 @@
+{
+  "name": "@vismaya/monsoon",
+  "private": true,
+  "type": "module",
+  "exports": "./scene.ts",
+  "dependencies": {
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0"
+  }
+}
