@@ -122,6 +122,7 @@ test('the reflected canopy travels across the sky patch and leaves calm water be
   const nearSky = await near()
   const farSky = await far()
   const slider = page.getByRole('slider')
+  // Step back 0.150 s from the 0.400 s endpoint at 120 ticks per second.
   await slider.press('End')
   for (let i = 0; i < 18; i++) await slider.press('ArrowLeft')
   await expect(page.getByLabel('Scene time', { exact: true })).toHaveText('0.250 s')
