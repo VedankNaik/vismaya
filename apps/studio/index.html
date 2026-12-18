@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" href="data:,">
+    <title>Monsoon · Vismaya</title>
+    <link rel="stylesheet" href="/src/style.css">
+    <script type="module" src="/src/main.ts"></script>
+  </head>
+  <body>
+    <main>
+      <canvas role="img" aria-label="Stone and puddle in daylight"></canvas>
+      <header>
+        <div>
+          <div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2C10 6 5 11 5 15a7 7 0 0 0 14 0c0-4-5-9-7-13ZM9 15a3 3 0 0 0 3 3"/></svg>Vismaya</div>
+          <h1>Monsoon</h1>
+        </div>
+        <div aria-label="Graphics" class="graphics">
+          <span id="backend">Starting graphics…</span>
+          <span id="resolution"></span>
+          <span id="timing"></span>
+        </div>
+      </header>
+      <section aria-label="Drop playback" hidden>
+        <div class="readout">
+          <span aria-label="Drop state"></span>
+          <input type="range" aria-label="Inspect fall" min="0" max="18" value="0">
+          <output aria-label="Scene time"></output>
+        </div>
+        <div class="controls">
+          <div class="switch" role="group" aria-label="Surface">
+            <button id="stone"><svg viewBox="0 0 24 24"><path d="m2 16 3-7 6-4 7 2 4 9-4 3H6Z M5 9l7 2 6-4m-6 4 2 8"/></svg>Stone</button>
+            <button id="puddle"><svg viewBox="0 0 24 24"><path d="M2 7q2.5 2.5 5 0t5 0 5 0 5 0M2 12q2.5 2.5 5 0t5 0 5 0 5 0M2 17q2.5 2.5 5 0t5 0 5 0 5 0"/></svg>Puddle</button>
+          </div>
+          <div class="transport">
+            <button id="reset" aria-label="Reset" title="Reset">
+              <svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg>
+            </button>
+            <button id="play">
+              <svg viewBox="0 0 24 24"><path class="play" d="M6 4v16l14-8Z"/><path class="pause" d="M6 5h4v14H6ZM14 5h4v14h-4Z"/></svg>
+            </button>
+            <button id="step" aria-label="Step forward" title="Step forward (1/120 s)">
+              <svg viewBox="0 0 24 24"><path d="M5 5v14l10-7ZM19 5v14"/></svg>
+            </button>
+          </div>
+          <div class="switch" role="group" aria-label="Playback speed">
+            <button id="normal" aria-label="Normal speed" title="Normal speed">1×</button>
+            <button id="slow" aria-label="Slow motion" title="Slow motion (1/16 speed)">1/16×</button>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>
