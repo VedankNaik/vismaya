@@ -51,7 +51,7 @@ Playwright reviewed [issue #5](https://github.com/VedankNaik/vismaya/issues/5) a
 
 **Playback.** Orbit and flight worked during the fall and while paused. In a separate browser clock check, a five-minute pause held the drop at 0.120 s. Two animation frames after pressing Play the readout showed 0.121 s.
 
-**Matched views.** Follow the suspended drop walkthrough above. In each browser, returning to the puddle close-up at 0.133 s restored the bead and shoreline. Across rows 100–559, zero pixels changed by more than 20 green-channel levels between the two local captures. Over 300,000 pixels crossed that threshold during orbit in each run. Comparisons were within each browser.
+**Matched views.** On `acfb961`, choose Puddle in both bars and step forward 16 times at the original 120 Hz before orbiting. In each browser, returning to the puddle close-up at 0.133 s restored the bead and shoreline. Across rows 100–559, zero pixels changed by more than 20 green-channel levels between the two local captures. Over 300,000 pixels crossed that threshold during orbit in each run. Comparisons were within each browser.
 
 **Visual limits.** The release stayed below the toolbar when tilting the camera. The mirrored canopy stretches at oblique angles and the edge of the finite ground is visible near the horizon. The sphere, lens and fall model retain the prototype approximations. This review covers camera behavior only.
 

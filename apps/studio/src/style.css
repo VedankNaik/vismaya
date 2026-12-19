@@ -235,9 +235,19 @@ input {
 @media (max-width: 560px) {
   .controls .switch svg { display: none }
 }
-@media (max-width: 490px) {
+@media (max-width: 490px) and (min-height: 641px) {
   .controls { flex-wrap: wrap }
   .transport { order: 1; width: 100%; justify-content: center; gap: 12px }
+}
+@media (max-width: 490px) and (max-height: 640px) {
+  .controls { gap: 3px; border-radius: 14px }
+  .transport button { padding: 0 3px }
+  #play { width: 36px; height: 36px; min-height: 36px }
+  .controls .switch { flex-direction: column; padding: 0 }
+  .controls .switch button { min-height: 22px; padding: 0 5px; font-size: 12px }
+  select { padding: 3px 0; font-size: 11px }
+}
+@media (max-width: 490px) {
   .readout { flex-wrap: wrap; justify-content: space-between }
   input { order: 1; flex-basis: 100%; margin: 6px 0 }
   #contact { gap: 0; padding: 0 6px; font-size: 11px }
@@ -247,4 +257,9 @@ input {
   section { bottom: 2% }
   .controls { padding: 4px 8px }
   .readout { margin-bottom: 6px }
+}
+@media (max-width: 490px) and (max-height: 360px) {
+  .readout { margin-bottom: 0 }
+  .controls { padding: 2px }
+  dl { margin-bottom: 2px }
 }

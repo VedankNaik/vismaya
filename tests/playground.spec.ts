@@ -177,6 +177,18 @@ test('orbit, flight and a preset leave a playing fall on its timeline', async ({
   expect(countChangedPixels(original, await ground())).toBeGreaterThan(1000)
 })
 
+async function revisitContact(page: Page, capture: () => Promise<PNG>, impact: PNG,
+  matches: (delta: number) => boolean, minimum: number) {
+  const interval = page.getByLabel('Step size')
+  const slider = page.getByRole('slider')
+  await interval.selectOption({ label: '0.05 ms' })
+  await slider.press('ArrowLeft')
+  expect(countChangedPixels(await capture(), impact, { matches })).toBeGreaterThan(minimum)
+  await slider.press('ArrowRight')
+  expect(countChangedPixels(impact, await capture())).toBeLessThan(5)
+  await interval.selectOption({ label: '10 ms' })
+}
+
 test('the stone darkens under the falling drop on the first contact frame', async ({ page }) => {
   await page.goto('/')
   const button = buttons(page)
@@ -196,14 +208,9 @@ test('the stone darkens under the falling drop on the first contact frame', asyn
   expect(darkened(before)).toBeLessThan(5)
   expect(darkened(impact)).toBeGreaterThan(200)
   expect(Math.abs(landingPoint(dry, impact).x - dry.width / 2)).toBeLessThan(5)
-  await page.getByLabel('Step size').selectOption({ label: '0.05 ms' })
-  await slider.press('ArrowLeft')
-  expect(countChangedPixels(await capture(), impact, { matches: delta => delta < -35 })).toBeGreaterThan(200)
-  await slider.press('ArrowRight')
-  expect(countChangedPixels(impact, await capture())).toBeLessThan(5)
+  await revisitContact(page, capture, impact, delta => delta < -35, 200)
   // At 25 ms the bead should have vanished from the wet center.
   const center = captureRegion(page, { x: 451, y: 495, width: 26, height: 8 })
-  await page.getByLabel('Step size').selectOption({ label: '10 ms' })
   await slider.press('ArrowRight')
   await slider.press('ArrowRight')
   await page.getByLabel('Step size').selectOption({ label: '1 ms' })
@@ -269,12 +276,7 @@ test('the reflected sky first bends directly under the drop at puddle contact', 
   expect(Math.abs(landingPoint(calm, impact).x - calm.width / 2)).toBeLessThan(6)
   expect(countChangedPixels(calm, impact, { right: 65 }) +
     countChangedPixels(calm, impact, { left: 135 })).toBeLessThan(5)
-  await page.getByLabel('Step size').selectOption({ label: '0.05 ms' })
-  await slider.press('ArrowLeft')
-  expect(countChangedPixels(await capture(), impact, { matches: delta => delta > 12 })).toBeGreaterThan(40)
-  await slider.press('ArrowRight')
-  expect(countChangedPixels(impact, await capture())).toBeLessThan(5)
-  await page.getByLabel('Step size').selectOption({ label: '10 ms' })
+  await revisitContact(page, capture, impact, delta => delta > 12, 40)
   for (let i = 0; i < 5; i++) await slider.press('ArrowRight')
   const spreading = await capture()
   expect(countChangedPixels(calm, spreading, { right: 65 })).toBeGreaterThan(40)
@@ -358,6 +360,25 @@ test('the optional inspector measures the 8 mm release down to first contact', a
   await button('Reset').click()
   await expect(inspector).toContainText('Speed0.0000 m/s')
   await expect(page.getByLabel('Step size')).toHaveValue('10000')
+})
+
+test('switching speed in flight advances on the very next frame', async ({ page }) => {
+  await page.clock.install({ time: new Date(0) })
+  await page.goto('/')
+  const button = buttons(page)
+  const speed = page.getByLabel('Playback speed')
+  await button('Jump to contact').click()
+  await button('Step backward').click()
+  await speed.selectOption('16')
+  await page.clock.pauseAt(new Date(60_000))
+  await button('Play').click()
+  await page.clock.fastForward(16)
+  await page.clock.fastForward(96)
+  await expect(page.getByLabel('Scene time')).toHaveText('146.000 ms')
+  await speed.selectOption('4')
+  await page.clock.fastForward(16)
+  await expect(page.getByLabel('Scene time')).toHaveText('150.000 ms')
+  await expect(page.getByLabel('Drop state')).toHaveText('Stone contact')
 })
 
 test('each playback speed reaches the same contact after a seek and a long pause', async ({ page }) => {
@@ -451,6 +472,29 @@ function landingPoint(before: PNG, after: PNG) {
   expect(count).toBeGreaterThan(20)
   return { x: x / count, y: y / count }
 }
+
+test('the compact playback bar leaves first contact visible in Overview', async ({ page }) => {
+  await page.goto('/')
+  const button = buttons(page)
+  await button('Puddle').click()
+  await page.getByText('Inspector', { exact: true }).click()
+  for (const [width, height] of [[480, 320], [480, 400], [400, 500]]) {
+    await page.setViewportSize({ width, height })
+    await page.getByRole('slider').press('Home')
+    const bar = await page.getByRole('region', { name: 'Drop playback' }).boundingBox()
+    expect(bar!.y).toBeGreaterThan(height / 2)
+    const panel = await page.getByLabel('Drop measurements').boundingBox()
+    expect(panel!.y + panel!.height).toBeLessThan(bar!.y)
+    const capture = captureRegion(page, {
+      x: width / 2, y: height / 2, width: width / 2, height: Math.floor(bar!.y - height / 2),
+    })
+    const calm = await capture()
+    await button('Jump to contact').click()
+    const impact = await capture()
+    const point = landingPoint(calm, impact)
+    expect(point.y + 6).toBeLessThan(impact.height)
+  }
+})
 
 test('the visible landing stays in place at both speeds on a short screen', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 })

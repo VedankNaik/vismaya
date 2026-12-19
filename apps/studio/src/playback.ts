@@ -26,7 +26,12 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   let surface: Surface = 'Stone'
   let timeUs = 0
   let playing = false
-  let start: { now: number, timeUs: number } | undefined
+  let start: { now: number, timeUs: number, divisor: number } | undefined
+
+  function sample(now: number) {
+    if (!start) return timeUs
+    return start.timeUs + Math.max(0, now - start.now) * 1000 / start.divisor
+  }
 
   function show(us: number, run = false) {
     const end = Math.round(duration(surface) * perSecond)
@@ -57,7 +62,12 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
 
   button('stone').onclick = () => { surface = 'Stone'; show(0) }
   button('puddle').onclick = () => { surface = 'Puddle'; show(0) }
-  speed.onchange = () => { start = undefined }
+  speed.onchange = () => {
+    if (!playing) return
+    // Finish the old rate at the change, even between two rendered frames.
+    const now = performance.now()
+    start = { now, timeUs: sample(now), divisor: Number(speed.value) }
+  }
   button('reset').onclick = () => {
     speed.selectedIndex = 0
     interval.selectedIndex = 0
@@ -82,8 +92,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   return (now: number) => {
     if (!playing) return
     // Round elapsed time once per sample, never accumulate rounded frame deltas.
-    start ??= { now, timeUs }
-    const elapsedUs = (now - start.now) * 1000 / Number(speed.value)
-    show(start.timeUs + Math.round(elapsedUs), true)
+    start ??= { now, timeUs, divisor: Number(speed.value) }
+    show(Math.round(sample(now)), true)
   }
 }
