@@ -30,6 +30,23 @@ For a repeatable comparison, choose **Puddle** in both bars and step forward 16 
 
 Run `pnpm exec playwright install --only-shell chromium` once for browser checks. Use `pnpm test` to exercise the controls and the failure screen, `pnpm typecheck` to check TypeScript and `pnpm build` to build the studio.
 
+### Camera review on 19 December 2026
+
+Playwright reviewed [issue #5](https://github.com/VedankNaik/vismaya/issues/5) at `acfb961` on Windows with Intel Iris Xe graphics, a 1280 × 720 buffer, seed 1, fixed daylight and still air. The runs used muted playback at 1/16×.
+
+**Playback.** Orbit and flight worked during the fall and while paused. In a separate browser clock check, a five-minute pause held the drop at 0.120 s. Two animation frames after pressing Play the readout showed 0.121 s.
+
+**Matched views.** Follow the suspended drop walkthrough above. In each browser, returning to the puddle close-up at 0.133 s restored the bead and shoreline. Across rows 100–559, zero pixels changed by more than 20 green-channel levels between the two local captures. Over 300,000 pixels crossed that threshold during orbit in each run. Comparisons were within each browser.
+
+**Visual limits.** The release stayed below the toolbar when tilting the camera. The mirrored canopy stretches at oblique angles and the edge of the finite ground is visible near the horizon. The sphere, lens and fall model retain the prototype approximations. This review covers camera behavior only.
+
+**Performance.** The studio reported the following sampled frame intervals. The earlier puddle review below supplies the baseline. Use stepping on the fallback for short events.
+
+| Browser and backend | Earlier overview | Overview | Puddle close-up |
+| --- | ---: | ---: | ---: |
+| Chrome 159, WebGPU | 16.7 ms | 16.7 ms | 16.7 ms |
+| Headless Chromium 160, WebGL 2 | 156.7–186.7 ms | 176.7 ms | 146.7 ms |
+
 ### Puddle review on 18 December 2026
 
 The alternating arcs in [figure 1 of McKee and Tomé’s *Ripples from a Splashing Drop*](https://cdn.ima.org.uk/wp/wp-content/uploads/2018/04/Ripples-from-a-Splashing-Drop-from-MT-April-2018.pdf#page=1) guided the spacing and contrast. The playground tilts the water normal to reflect different parts of the sky. The leading ring starts 5.5 mm from the drop center and travels at 0.24 m/s. A damped 12 mm wave follows it. These values are visual approximations. The surface stays flat, the bead flattens over 25 ms and the shore clips the waves without reflecting them.
