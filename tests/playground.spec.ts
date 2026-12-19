@@ -5,6 +5,20 @@ function captureRegion(page: Page, clip: { x: number, y: number, width: number, 
   return async () => PNG.sync.read(await page.screenshot({ clip }))
 }
 
+function countChangedPixels(before: PNG, after: PNG, {
+  left = 0, right = before.width, matches = (delta: number) => Math.abs(delta) > 20,
+} = {}) {
+  let count = 0
+  for (let y = 0; y < before.height; y++) {
+    for (let x = left; x < right; x++) {
+      // Compare the green channel within the same browser run.
+      const i = (y * before.width + x) * 4 + 1
+      if (matches(after.data[i] - before.data[i])) count++
+    }
+  }
+  return count
+}
+
 test('opens the comparison view and reports the active renderer', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('img', { name: /stone and puddle/i })).toBeVisible()
@@ -27,13 +41,7 @@ test('the stone darkens under the falling drop on the first contact frame', asyn
   await page.getByRole('button', { name: 'Step forward' }).click()
   await expect(page.getByLabel('Drop state')).toHaveText('Stone contact')
   const impact = await capture()
-  const darkened = (shot: PNG) => {
-    let count = 0
-    for (let i = 1; i < shot.data.length; i += 4) {
-      if (dry.data[i] - shot.data[i] > 35) count++
-    }
-    return count
-  }
+  const darkened = (shot: PNG) => countChangedPixels(dry, shot, { matches: delta => delta < -35 })
   expect(darkened(before)).toBeLessThan(5)
   expect(darkened(impact)).toBeGreaterThan(200)
   expect(Math.abs(landingPoint(dry, impact).x - dry.width / 2)).toBeLessThan(5)
@@ -43,15 +51,12 @@ test('the stone darkens under the falling drop on the first contact frame', asyn
   const flattened = await center()
   await slider.press('End')
   const settled = await center()
-  let largestChange = 0
-  for (let i = 1; i < flattened.data.length; i += 4) {
-    largestChange = Math.max(largestChange, Math.abs(flattened.data[i] - settled.data[i]))
-  }
-  expect(largestChange).toBeLessThan(30)
+  expect(countChangedPixels(flattened, settled, { matches: delta => Math.abs(delta) >= 30 })).toBe(0)
   expect(darkened(await capture())).toBeGreaterThan(darkened(impact))
 })
 
 test('the mark spreads, holds while paused and replays without disturbing the puddle', async ({ page }) => {
+  await page.clock.install({ time: new Date(0) })
   await page.goto('/')
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const slider = page.getByRole('slider')
@@ -63,30 +68,71 @@ test('the mark spreads, holds while paused and replays without disturbing the pu
   await slider.press('End')
   await expect(time).toHaveText('0.250 s')
   const soaked = await capture()
-  const changed = (a: PNG, b: PNG, left = 0, right = a.width) => {
-    let count = 0
-    for (let y = 0; y < a.height; y++) {
-      for (let x = left; x < right; x++) {
-        const i = (y * a.width + x) * 4 + 1
-        if (Math.abs(a.data[i] - b.data[i]) > 20) count++
-      }
-    }
-    return count
-  }
-  expect(changed(dry, soaked, 70, 180)).toBeGreaterThan(1000)
-  expect(changed(dry, soaked, 0, 70) + changed(dry, soaked, 180)).toBeLessThan(10)
+  expect(countChangedPixels(dry, soaked, { left: 70, right: 180 })).toBeGreaterThan(1000)
+  expect(countChangedPixels(dry, soaked, { right: 70 }) +
+    countChangedPixels(dry, soaked, { left: 180 })).toBeLessThan(10)
   await button('Slow motion').click()
+  // Keep Replay from replacing Pause mid-keypress on slow software renderers.
+  await page.clock.pauseAt(new Date(60_000))
   await button('Replay').click()
-  await page.getByText('Stone contact').waitFor()
+  await page.clock.runFor(17)
+  await page.clock.fastForward(2800) // 0.175 s at 1/16×
+  await expect(page.getByLabel('Drop state')).toHaveText('Stone contact')
   await button('Pause').press('Enter')
+  await page.clock.resume()
+  await expect(button('Play')).toBeVisible()
   const paused = await capture()
   await page.waitForTimeout(300)
-  expect(changed(paused, await capture())).toBeLessThan(10)
+  expect(countChangedPixels(paused, await capture())).toBeLessThan(10)
   await button('Play').click()
   await expect(button('Replay')).toBeVisible()
-  expect(changed(soaked, await capture())).toBeLessThan(10)
+  expect(countChangedPixels(soaked, await capture())).toBeLessThan(10)
   await button('Reset').click()
-  expect(changed(dry, await capture())).toBeLessThan(10)
+  expect(countChangedPixels(dry, await capture())).toBeLessThan(10)
+})
+
+test('the reflected sky first bends directly under the drop at puddle contact', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Puddle' }).click()
+  // Just below the bead in the comparison view. A shadow alone cannot brighten the sky.
+  const capture = captureRegion(page, { x: 715, y: 509, width: 200, height: 48 })
+  const calm = await capture()
+  const slider = page.getByRole('slider')
+  for (let i = 0; i < 17; i++) await slider.press('ArrowRight')
+  expect(countChangedPixels(calm, await capture(), { matches: delta => Math.abs(delta) > 12 })).toBeLessThan(5)
+  await page.getByRole('button', { name: 'Step forward' }).click()
+  await expect(page.getByLabel('Scene time', { exact: true })).toHaveText('0.150 s')
+  const impact = await capture()
+  expect(countChangedPixels(calm, impact, { matches: delta => delta > 12 })).toBeGreaterThan(40)
+  expect(Math.abs(landingPoint(calm, impact).x - calm.width / 2)).toBeLessThan(6)
+  expect(countChangedPixels(calm, impact, { right: 65 }) +
+    countChangedPixels(calm, impact, { left: 135 })).toBeLessThan(5)
+  for (let i = 0; i < 6; i++) await slider.press('ArrowRight')
+  const spreading = await capture()
+  expect(countChangedPixels(calm, spreading, { right: 65 })).toBeGreaterThan(40)
+  expect(countChangedPixels(calm, spreading, { left: 135 })).toBeGreaterThan(40)
+})
+
+test('the reflected canopy travels across the sky patch and leaves calm water behind', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('button', { name: 'Puddle' }).click()
+  // Two strips of open sky on the far side of the landing point at 1280 × 720.
+  const near = captureRegion(page, { x: 735, y: 465, width: 140, height: 17 })
+  const far = captureRegion(page, { x: 735, y: 420, width: 140, height: 26 })
+  const nearSky = await near()
+  const farSky = await far()
+  const slider = page.getByRole('slider')
+  // Step back 0.150 s from the 0.400 s endpoint at 120 ticks per second.
+  await slider.press('End')
+  for (let i = 0; i < 18; i++) await slider.press('ArrowLeft')
+  await expect(page.getByLabel('Scene time', { exact: true })).toHaveText('0.250 s')
+  // The dark foliage contrasts more strongly with the sky than the shading on the wave.
+  const canopy = { matches: (delta: number) => delta < -50 }
+  expect(countChangedPixels(nearSky, await near(), canopy)).toBeGreaterThan(20)
+  expect(countChangedPixels(farSky, await far())).toBeLessThan(5)
+  await slider.press('End')
+  expect(countChangedPixels(nearSky, await near())).toBeLessThan(5)
+  expect(countChangedPixels(farSky, await far(), canopy)).toBeGreaterThan(20)
 })
 
 test('steps through each approach to contact', async ({ page }) => {
@@ -104,42 +150,55 @@ test('steps through each approach to contact', async ({ page }) => {
     await step.click()
     await expect(time).toHaveText('0.150 s')
     await expect(state).toHaveText(`${surface} contact`)
-    if (surface === 'Puddle') await expect(step).toBeDisabled()
-    else {
-      await step.click()
-      await expect(time).toHaveText('0.158 s')
-    }
+    await expect(step).toBeEnabled()
+    await step.click()
+    await expect(time).toHaveText('0.158 s')
   }
 })
 
-test('pauses, reproduces contact at both speeds and resets the review', async ({ page }) => {
+test('a paused ripple holds, replays at both speeds and resets without wetting stone', async ({ page }) => {
   await page.goto('/')
   await page.setViewportSize({ width: 800, height: 500 })
   const button = (name: string) => page.getByRole('button', { name, exact: true })
   const time = page.getByLabel('Scene time', { exact: true })
   const state = page.getByLabel('Drop state')
   await button('Puddle').click()
+  // Both landing sites, above the controls at 800 × 500.
+  const capture = captureRegion(page, { x: 200, y: 300, width: 520, height: 80 })
+  const calm = await capture()
   await button('Slow motion').click()
   await button('Play').click()
   await expect(time).not.toHaveText('0.000 s')
   await button('Pause').press('Enter')
-  const paused = await time.innerText()
   await expect(state).toHaveText('Airborne')
+  const airborne = await time.innerText()
   await page.waitForTimeout(300)
-  await expect(time).toHaveText(paused)
+  await expect(time).toHaveText(airborne)
   await button('Play').click()
   await expect(state).toHaveText('Puddle contact')
-  await expect(time).toHaveText('0.150 s')
+  await button('Pause').press('Enter')
+  const paused = await time.innerText()
+  const frozen = await capture()
+  expect(countChangedPixels(calm, frozen, { left: 200 })).toBeGreaterThan(20)
+  await page.waitForTimeout(300)
+  await expect(time).toHaveText(paused)
+  expect(countChangedPixels(frozen, await capture())).toBeLessThan(10)
+  await button('Play').click()
+  await expect(button('Replay')).toBeVisible()
+  const spread = await capture()
+  expect(countChangedPixels(calm, spread, { left: 200 })).toBeGreaterThan(300)
+  expect(countChangedPixels(calm, spread, { right: 180 })).toBeLessThan(10)
   await button('Normal speed').click()
   await button('Replay').click()
-  await expect(state).toHaveText('Puddle contact')
-  await expect(time).toHaveText('0.150 s')
+  await expect(button('Replay')).toBeVisible()
+  expect(countChangedPixels(spread, await capture())).toBeLessThan(10)
   await button('Slow motion').click()
   await button('Reset').click()
   await expect(button('Stone')).toHaveAttribute('aria-pressed', 'true')
   await expect(button('Normal speed')).toHaveAttribute('aria-pressed', 'true')
   await expect(time).toHaveText('0.000 s')
   await expect(state).toHaveText('Airborne')
+  expect(countChangedPixels(calm, await capture())).toBeLessThan(10)
 })
 
 
