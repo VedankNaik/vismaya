@@ -18,7 +18,7 @@ The rows below are calculations. Only the last row uses a measured rain speed, t
 
 Use diameter `D`, impact speed `U` and depth `h`. The Weber number `We = ρU²D/σ` compares inertia with surface tension. The Reynolds number `Re = ρUD/μ` compares inertia with viscosity. I used [Rajendran et al.’s definitions and water properties, p. 2 and Table 1](https://arxiv.org/pdf/2310.02526#page=2) with ρ = 998 kg/m³, σ = 0.0728 N/m and μ = 0.001 Pa·s. Compare all three of We, Re and h/D before borrowing a splash. The time column is `D/U`, a scale for the early motion. Width is the projected horizontal diameter at puddle contact in the [1280 × 720 comparison camera](../../scenes/monsoon/scene.ts#L21-L32), rounded to pixels. A 1 px change is already about 6% of the proposed drip’s width. Judge deformation in close-up.
 
-**Timing is the first bottleneck.** [Step forward](../../apps/studio/src/playback.ts#L49-L62) advances 8.33 ms even at 1/16×. Each estimate of D/U is shorter than one step. Add a fine inspection step of 0.5 ms around contact for the two drips and display time to that precision. Use 0.05 ms if inspecting the example rain at that scale. Keep these sampling intervals independent of the display frame rate.
+**Timing is the first bottleneck.** Each estimate of D/U is shorter than the prototype’s original 8.33 ms step. In the [studio](../../apps/studio/README.md#repeat-a-fall), jump to contact and select 0.5 ms for the two drips or 0.05 ms for the example rain. These intervals control sampling independently of the display frame rate.
 
 ## Flight from a drip
 

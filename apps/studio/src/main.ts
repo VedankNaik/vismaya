@@ -15,8 +15,8 @@ async function start() {
   const controls = setupCamera(canvas, monsoon, () => { dirty = true })
   const advance = setupPlayback((surface, time) => {
     controls.setSurface(surface)
-    monsoon.placeDrop(surface, time)
     dirty = true
+    return monsoon.placeDrop(surface, time)
   })
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas

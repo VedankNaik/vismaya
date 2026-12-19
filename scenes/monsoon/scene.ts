@@ -15,9 +15,10 @@ const compressionTime = 0.025
 const seed = 1
 const stoneHeight = 0.003
 const radius = 0.004
+const gravity = 9.81
 
 function gapAt(time: number) {
-  return 0.5 * 9.81 * (contact ** 2 - Math.min(time, contact) ** 2)
+  return 0.5 * gravity * (contact ** 2 - Math.min(time, contact) ** 2)
 }
 
 export function duration(surface: Surface) {
@@ -156,6 +157,7 @@ export function createScene() {
     rippleRadius.value = 0.0055 + age * 0.24
     rippleStrength.value = !onStone && time >= contact ? -0.105 / (1 + age * 3) : 0
     wetRadius.value = soaking ? 0.009 + 0.004 * Math.sqrt(progress) : 0
+    return { diameter: 2 * radius, gap, speed: gravity * Math.min(time, contact) }
   }
   return { scene, camera, frame, fitFall, landing, placeDrop }
 }

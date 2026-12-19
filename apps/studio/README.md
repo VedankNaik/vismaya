@@ -9,9 +9,10 @@ From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen
 ## Repeat a fall
 
 1. Choose **Stone** or **Puddle** in the bottom playback bar. Either choice returns the drop to rest above that surface.
-2. Select **1×** for normal speed or **1/16×** for slow motion. Press **Play**. Press again to pause or resume. Playback holds at 0.250 s on stone and 0.400 s on water. Press **Replay** to repeat.
-3. From the start, press **Step forward** 17 times. At 0.142 s the drop should still be airborne. Step once more to inspect contact at 0.150 s. Keep stepping to see the wet mark spread on stone or the reflected canopy bend around the ripple. Scrub back before contact to restore dry stone and still water.
-4. **Reset** restores stone, 1× and scene time zero. The camera stays where you left it. Each run starts with seed 1, fixed daylight, still air and no earlier contacts.
+2. Choose **Speed** (1×, 1/4×, 1/16×, 1/100×, 1/500× or 1/1000×). **Play** starts or resumes the fall. Pause at any point. Playback holds at 250 ms on stone and 400 ms on water. **Replay** repeats the selected fall.
+3. The clock beside the slider shows elapsed scene time. **Contact** shows the signed time from first contact. Press it to pause exactly at 150.000 ms. Select **Step** (10, 1, 0.5, 0.1 or 0.05 ms) independently of speed. Step backward once at 0.05 ms to see dry stone or still water at 149.950 ms. Step forward twice to compare contact and the next instant. The slider arrow keys use the same interval. Drag to seek or use Home and End to reach either endpoint.
+4. Open **Inspector** for the original equivalent diameter, the gap from the bottom of the drop to the target, fall speed and landing surface. At contact the inspector holds the incoming speed as **Impact speed**. The prototype has no velocity model for the compressed liquid.
+5. **Reset** restores stone, 1×, 10 ms steps and scene time zero. The camera stays where you left it. Each run starts with seed 1, fixed daylight, still air and no earlier contacts.
 
 The studio samples the drop directly from scene time using [NASA Glenn’s free fall model](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/free-falling-objects/). This short fall uses a constant 9.81 m/s² and ignores air resistance. The drop starts about 11 cm above the selected surface. Its 4 mm radius is exaggerated for inspection. The scene uses a procedural sky, a simplified lens effect and a contact shadow. The stone is flat around its landing point, 3 mm above the standing water.
 
@@ -24,11 +25,25 @@ The top bar controls the camera during playback and while paused. **Overview** o
 | **Orbit** | Drag across the scene to circle the landing point or change elevation. Overview uses the surface selected below. A close-up uses its own landing point. At low angles the view widens to keep the fall visible between the controls. |
 | **Free flight** | Drag to look around. Hold **W/S** to move forward or back along the viewing direction, **A/D** to move sideways and **Q/E** to descend or rise. |
 
-For a repeatable comparison, choose **Puddle** in both bars and step forward 16 times to 0.133 s. Capture the view, orbit, then switch to free flight and move sideways. Select **Puddle** again in the top bar to restore the exact framing at the same window size. Compare the drop and shoreline with the first capture. Press **Play** to continue from that instant. Selecting a preset keeps your camera mode.
+For a repeatable comparison, choose **Puddle** in both bars and step forward 13 times at 10 ms to 130 ms. Capture the view, orbit, then switch to free flight and move sideways. Select **Puddle** again in the top bar to restore the exact framing at the same window size. Compare the drop and shoreline with the first capture. Press **Play** to continue from that instant. Selecting a preset keeps your camera mode.
 
 ## Checks
 
 Run `pnpm exec playwright install --only-shell chromium` once for browser checks. Use `pnpm test` to exercise the controls and the failure screen, `pnpm typecheck` to check TypeScript and `pnpm build` to build the studio.
+
+### Contact inspection on 19 December 2026
+
+Local review of [issue #11](https://github.com/VedankNaik/vismaya/issues/11) at `6246638` on Windows, Intel Iris Xe, seed 1, fixed daylight, still air and the 8 mm prototype. Use the steps above on each surface in Overview and the matching close-up.
+
+**Playback.** Playwright crossed first contact in both directions at all five intervals. On the puddle, each speed reproduced 150.000 ms after replay, a five-minute browser-clock pause at 120 ms, a seek to 130 ms and another 20 ms of scene time. The open inspector left both landings clear at 568 × 320.
+
+**Resolution.** The playback clock rounds elapsed time from the start of each run or rate change to the nearest microsecond. The model samples the analytical fall directly in seconds. There is no integration step. The minimum manual step is 0.05 ms. Pointer seeking depends on slider width and continuous playback depends on rendered frame intervals. Use **Contact** to bypass both limits.
+
+**Physical evidence.** The inspector reported a 0.074 mm gap at 149.950 ms and zero gap with 1.4715 m/s incoming speed at 150.000 ms. Both rendered responses first appeared at the zero-gap sample. The observed synchronization difference was 0 ms within a 0.05 ms sampling interval. This checks internal timing only. The gravity-only fall is **Approximated**. No matched physical measurement establishes contact-time or speed error. The prototype still omits drag, deformation in flight and fluid transport.
+
+**Matched views.** In local Chrome WebGPU stills at those two instants, the first dark patch extended around the stone bead. A bright arc appeared below the puddle bead in Overview and was faint at the steeper close-up angle. The last airborne gap was too small to resolve by eye at 720p. Creator review remains open.
+
+**Performance.** With the inspector open in Overview, muted puddle playback at 1/100× and a 1280 × 720 buffer, headless Chrome 159 on WebGPU reported 16.7 ms per frame. Headless Chromium 160 on WebGL 2 reported 206.7 ms. These are individual samples. The fallback can skip the whole approach at 1×. The earlier camera measurements below used 1/16×.
 
 ### Camera review on 19 December 2026
 
@@ -36,7 +51,7 @@ Playwright reviewed [issue #5](https://github.com/VedankNaik/vismaya/issues/5) a
 
 **Playback.** Orbit and flight worked during the fall and while paused. In a separate browser clock check, a five-minute pause held the drop at 0.120 s. Two animation frames after pressing Play the readout showed 0.121 s.
 
-**Matched views.** Follow the suspended drop walkthrough above. In each browser, returning to the puddle close-up at 0.133 s restored the bead and shoreline. Across rows 100–559, zero pixels changed by more than 20 green-channel levels between the two local captures. Over 300,000 pixels crossed that threshold during orbit in each run. Comparisons were within each browser.
+**Matched views.** On `acfb961`, choose Puddle in both bars and step forward 16 times at the original 120 Hz before orbiting. In each browser, returning to the puddle close-up at 0.133 s restored the bead and shoreline. Across rows 100–559, zero pixels changed by more than 20 green-channel levels between the two local captures. Over 300,000 pixels crossed that threshold during orbit in each run. Comparisons were within each browser.
 
 **Visual limits.** The release stayed below the toolbar when tilting the camera. The mirrored canopy stretches at oblique angles and the edge of the finite ground is visible near the horizon. The sphere, lens and fall model retain the prototype approximations. This review covers camera behavior only.
 
