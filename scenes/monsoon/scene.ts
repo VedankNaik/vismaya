@@ -14,6 +14,11 @@ const rippleTime = 0.25
 const compressionTime = 0.025
 const seed = 1
 const stoneHeight = 0.003
+const radius = 0.004
+
+function gapAt(time: number) {
+  return 0.5 * 9.81 * (contact ** 2 - Math.min(time, contact) ** 2)
+}
 
 export function duration(surface: Surface) {
   return contact + (surface === 'Stone' ? absorptionTime : rippleTime)
@@ -30,6 +35,7 @@ export function createScene() {
   }
   function frame(preset: CameraPreset, width: number, height: number) {
     camera.aspect = width / height
+    camera.zoom = 1
     if (preset === 'Overview') {
       // Keep both landing points clear of the controls on narrow or short screens.
       const scale = Math.max(1, 0.86 / camera.aspect, 470 / height)
@@ -39,10 +45,24 @@ export function createScene() {
       // Look down the fall steeply enough to include both release and contact.
       const target = landing[preset].clone()
       target.y += 0.061
-      const scale = Math.max(1.04, 570 / height, width <= 620 && height > 560 ? 1.28 : 1)
-      camera.position.set(0, 0.163, 0.098).multiplyScalar(scale).add(target)
+      camera.position.set(0, 0.17, 0.102).add(target)
       camera.lookAt(target)
     }
+    camera.updateProjectionMatrix()
+  }
+
+  // Fit the entire path, independent of the current instant. The studio supplies
+  // the clear fractions of the upper and lower halves of the viewport.
+  function fitFall(surface: Surface, above: number, below: number) {
+    const release = landing[surface].clone()
+    release.y += gapAt(0) + radius
+    camera.worldToLocal(release)
+    const impact = camera.worldToLocal(landing[surface].clone())
+    const slope = Math.tan(MathUtils.degToRad(camera.fov / 2))
+    if (release.z >= -radius || impact.z >= 0) return
+    const top = (release.y + radius) / (-release.z - radius)
+    const bottom = impact.y / impact.z
+    camera.zoom = slope / Math.max(slope, top / above, bottom / below)
     camera.updateProjectionMatrix()
   }
 
@@ -114,14 +134,13 @@ export function createScene() {
   const highlight = normalView.dot(vec3(-0.45, 0.61, 0.65))
   const glint = smoothstep(0.89, 1, highlight).pow(5)
   dropMaterial.colorNode = mix(color(0xe1fcff), refracted, rim).add(glint)
-  const radius = 0.004
   const drop = new Mesh(new SphereGeometry(radius, 48, 32), dropMaterial)
   scene.add(drop)
 
   function placeDrop(surface: Surface, time: number) {
     const onStone = surface === 'Stone'
     // Free fall from rest. End exactly when the bottom of the drop touches.
-    const gap = 0.5 * 9.81 * (contact ** 2 - Math.min(time, contact) ** 2)
+    const gap = gapAt(time)
     const age = Math.max(0, time - contact)
     const soaking = onStone && time >= contact
     const progress = soaking ? Math.min(1, age / absorptionTime) : 0
@@ -138,5 +157,5 @@ export function createScene() {
     rippleStrength.value = !onStone && time >= contact ? -0.105 / (1 + age * 3) : 0
     wetRadius.value = soaking ? 0.009 + 0.004 * Math.sqrt(progress) : 0
   }
-  return { scene, camera, frame, landing, placeDrop }
+  return { scene, camera, frame, fitFall, landing, placeDrop }
 }

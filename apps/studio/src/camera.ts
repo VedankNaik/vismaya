@@ -1,7 +1,16 @@
 import { MathUtils, Vector3 } from 'three/webgpu'
 import type { CameraPreset, Surface, createScene } from '@vismaya/monsoon'
 
-export function setupCamera(canvas: HTMLCanvasElement, { camera, frame, landing }: ReturnType<typeof createScene>, redraw: () => void) {
+const strafe = ['KeyD', 'KeyA']
+const rise = ['KeyE', 'KeyQ']
+const retreat = ['KeyS', 'KeyW']
+const flightKeys = new Set([...strafe, ...rise, ...retreat])
+
+export function setupCamera(
+  canvas: HTMLCanvasElement,
+  { camera, frame, fitFall, landing }: ReturnType<typeof createScene>,
+  redraw: () => void,
+) {
   camera.rotation.order = 'YXZ'
   const presets = {
     Overview: document.querySelector('#overview')!,
@@ -34,30 +43,43 @@ export function setupCamera(canvas: HTMLCanvasElement, { camera, frame, landing 
 
   window.addEventListener('keydown', event => {
     if (!flying || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
-    if (!['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE'].includes(event.code)) return
+    if (!flightKeys.has(event.code)) return
     if (!keys.size) lastMove = performance.now()
     keys.add(event.code)
   })
   window.addEventListener('keyup', event => keys.delete(event.code))
   window.addEventListener('blur', () => keys.clear())
 
+  function axis([positive, negative]: string[]) {
+    return Number(keys.has(positive)) - Number(keys.has(negative))
+  }
+
   function fly(now: number) {
     if (!keys.size) return
     const seconds = MathUtils.clamp((now - lastMove) / 1000, 0, 0.1)
     lastMove = now
-    const axis = (positive: string, negative: string) => Number(keys.has(positive)) - Number(keys.has(negative))
-    const move = new Vector3(axis('KeyD', 'KeyA'), 0, axis('KeyS', 'KeyW')).applyQuaternion(camera.quaternion)
-    move.y += axis('KeyE', 'KeyQ')
+    const move = new Vector3(axis(strafe), 0, axis(retreat)).applyQuaternion(camera.quaternion)
+    move.y += axis(rise)
     if (!seconds || !move.lengthSq()) return
     camera.position.addScaledVector(move.normalize(), 0.18 * seconds)
     if (preset) markPreset()
     redraw()
   }
 
+  const toolbar = document.querySelector('nav')!
+  const playback = document.querySelector('section')!
+  let above = 1
+  let below = 1
   function resize() {
-    if (preset) frame(preset, canvas.clientWidth, canvas.clientHeight)
-    else {
+    const half = canvas.clientHeight / 2
+    above = Math.max(0.1, 1 - (toolbar.getBoundingClientRect().bottom + 8) / half)
+    below = Math.max(0.1, (playback.getBoundingClientRect().top - 8) / half - 1)
+    if (preset) {
+      frame(preset, canvas.clientWidth, canvas.clientHeight)
+      if (closeUp) fitFall(closeUp, above, below)
+    } else {
       camera.aspect = canvas.clientWidth / canvas.clientHeight
+      if (!flying) fitFall(closeUp ?? surface, above, below)
       camera.updateProjectionMatrix()
     }
     redraw()
@@ -73,7 +95,6 @@ export function setupCamera(canvas: HTMLCanvasElement, { camera, frame, landing 
   function select(view: CameraPreset) {
     markPreset(view)
     closeUp = view === 'Overview' ? undefined : view
-    keys.clear()
     resize()
   }
 
@@ -95,7 +116,10 @@ export function setupCamera(canvas: HTMLCanvasElement, { camera, frame, landing 
     const offset = camera.position.clone().sub(pivot).applyQuaternion(camera.quaternion.clone().invert())
     camera.rotation.y -= dx * 0.005
     camera.rotation.x = MathUtils.clamp(camera.rotation.x - dy * 0.005, -1.5, flying ? 1.5 : -0.08)
-    if (!flying) camera.position.copy(offset.applyQuaternion(camera.quaternion)).add(pivot)
+    if (!flying) {
+      camera.position.copy(offset.applyQuaternion(camera.quaternion)).add(pivot)
+      fitFall(closeUp ?? surface, above, below)
+    }
     if (preset) markPreset()
     redraw()
   }
@@ -103,7 +127,7 @@ export function setupCamera(canvas: HTMLCanvasElement, { camera, frame, landing 
   for (const name of Object.keys(presets) as CameraPreset[]) {
     presets[name].addEventListener('click', () => select(name))
   }
-  document.querySelector('nav')!.hidden = false
+  toolbar.hidden = false
   select('Overview')
   return { resize, fly, setSurface(value: Surface) { surface = value } }
 }

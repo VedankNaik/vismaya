@@ -75,7 +75,7 @@ h1 {
 
 nav {
   position: absolute;
-  top: clamp(16px, 2.5vw, 40px);
+  top: clamp(16px, min(2.5vw, 4vh), 40px);
   left: 50%;
   transform: translateX(-50%);
   padding: 4px;

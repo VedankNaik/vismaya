@@ -21,7 +21,7 @@ The top bar controls the camera during playback and while paused. **Overview** o
 
 | Mode | Controls |
 | --- | --- |
-| **Orbit** | Drag across the scene to circle the landing point or change elevation. Overview uses the surface selected below. A close-up uses its own landing point. |
+| **Orbit** | Drag across the scene to circle the landing point or change elevation. Overview uses the surface selected below. A close-up uses its own landing point. At low angles the view widens to keep the fall visible between the controls. |
 | **Free flight** | Drag to look around. Hold **W/S** to move forward or back along the viewing direction, **A/D** to move sideways and **Q/E** to descend or rise. |
 
 For a repeatable comparison, choose **Puddle** in both bars and step forward 16 times to 0.133 s. Capture the view, orbit, then switch to free flight and move sideways. Select **Puddle** again in the top bar to restore the exact framing at the same window size. Compare the drop and shoreline with the first capture. Press **Play** to continue from that instant. Selecting a preset keeps your camera mode.

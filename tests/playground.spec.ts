@@ -1,6 +1,11 @@
 import { expect, test, type Page } from '@playwright/test'
 import { PNG } from 'pngjs'
 
+// Keep surface choices distinct from the similarly named camera presets.
+function buttons(page: Page) {
+  return (name: string) => page.getByRole('button', { name, exact: true })
+}
+
 function captureRegion(page: Page, clip: { x: number, y: number, width: number, height: number }) {
   return async () => PNG.sync.read(await page.screenshot({ clip }))
 }
@@ -30,7 +35,7 @@ test('opens the comparison view and reports the active renderer', async ({ page 
 
 test('each close-up magnifies the suspended drop and returns to the same instant', async ({ page }) => {
   await page.goto('/')
-  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const button = buttons(page)
   const time = page.getByLabel('Scene time', { exact: true })
   const capture = captureRegion(page, { x: 360, y: 100, width: 560, height: 460 })
   for (const surface of ['Stone', 'Puddle']) {
@@ -70,7 +75,7 @@ async function dragView(page: Page, dx: number, dy: number) {
 
 test('orbit keeps the paused landing point in place as the ground turns', async ({ page }) => {
   await page.goto('/')
-  const close = page.getByRole('button', { name: 'Stone close-up' })
+  const close = buttons(page)('Stone close-up')
   await close.click()
   const slider = page.getByRole('slider')
   for (let i = 0; i < 16; i++) await slider.press('ArrowRight')
@@ -87,10 +92,20 @@ test('orbit keeps the paused landing point in place as the ground turns', async 
   expect(Math.abs(bead.x - turned.width / 2)).toBeLessThan(3)
 })
 
+test('tilting a close-up keeps the suspended release visible above its landing', async ({ page }) => {
+  await page.goto('/')
+  await buttons(page)('Stone close-up').click()
+  await dragView(page, 100, -90)
+  const capture = captureRegion(page, { x: 550, y: 82, width: 180, height: 270 })
+  const released = await capture()
+  await page.getByRole('slider').press('End')
+  expect(countChangedPixels(released, await capture())).toBeGreaterThan(500)
+})
+
 test('free flight moves and looks independently during a long pause, then resumes from the drop', async ({ page }) => {
   await page.clock.install({ time: new Date(0) })
   await page.goto('/')
-  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const button = buttons(page)
   const time = page.getByLabel('Scene time')
   const capture = captureRegion(page, { x: 380, y: 120, width: 520, height: 430 })
   await button('Puddle').click()
@@ -131,7 +146,7 @@ test('free flight moves and looks independently during a long pause, then resume
 test('orbit, flight and a preset leave a playing fall on its timeline', async ({ page }) => {
   await page.clock.install({ time: new Date(0) })
   await page.goto('/')
-  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const button = buttons(page)
   // Ground to the left of the flight path stays still in the overview.
   const ground = captureRegion(page, { x: 200, y: 270, width: 220, height: 240 })
   await button('Slow motion').click()
@@ -155,11 +170,17 @@ test('orbit, flight and a preset leave a playing fall on its timeline', async ({
   await expect(button('Free flight')).toHaveAttribute('aria-pressed', 'true')
   await expect(page.getByLabel('Scene time')).toHaveText('0.068 s')
   await expect(button('Pause')).toBeVisible()
+  await page.keyboard.down('a')
+  await button('Overview').click()
+  await page.clock.fastForward(96)
+  await page.keyboard.up('a')
+  expect(countChangedPixels(original, await ground())).toBeGreaterThan(1000)
 })
 
 test('the stone darkens under the falling drop on the first contact frame', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Stone', exact: true }).click()
+  const button = buttons(page)
+  await button('Stone').click()
   // A narrow strip of ground just below the ball in the 1280 × 720 comparison view.
   const capture = captureRegion(page, { x: 400, y: 499, width: 128, height: 6 })
   const dry = await capture()
@@ -167,7 +188,7 @@ test('the stone darkens under the falling drop on the first contact frame', asyn
   for (let i = 0; i < 17; i++) await slider.press('ArrowRight')
   await expect(page.getByLabel('Scene time', { exact: true })).toHaveText('0.142 s')
   const before = await capture()
-  await page.getByRole('button', { name: 'Step forward' }).click()
+  await button('Step forward').click()
   await expect(page.getByLabel('Drop state')).toHaveText('Stone contact')
   const impact = await capture()
   const darkened = (shot: PNG) => countChangedPixels(dry, shot, { matches: delta => delta < -35 })
@@ -187,7 +208,7 @@ test('the stone darkens under the falling drop on the first contact frame', asyn
 test('the mark spreads, holds while paused and replays without disturbing the puddle', async ({ page }) => {
   await page.clock.install({ time: new Date(0) })
   await page.goto('/')
-  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const button = buttons(page)
   const slider = page.getByRole('slider')
   const time = page.getByLabel('Scene time', { exact: true })
   // Include dry stone on both sides of the impact and the reflected sky to its right.
@@ -222,14 +243,15 @@ test('the mark spreads, holds while paused and replays without disturbing the pu
 
 test('the reflected sky first bends directly under the drop at puddle contact', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Puddle', exact: true }).click()
+  const button = buttons(page)
+  await button('Puddle').click()
   // Just below the bead in the comparison view. A shadow alone cannot brighten the sky.
   const capture = captureRegion(page, { x: 715, y: 509, width: 200, height: 48 })
   const calm = await capture()
   const slider = page.getByRole('slider')
   for (let i = 0; i < 17; i++) await slider.press('ArrowRight')
   expect(countChangedPixels(calm, await capture(), { matches: delta => Math.abs(delta) > 12 })).toBeLessThan(5)
-  await page.getByRole('button', { name: 'Step forward' }).click()
+  await button('Step forward').click()
   await expect(page.getByLabel('Scene time', { exact: true })).toHaveText('0.150 s')
   const impact = await capture()
   expect(countChangedPixels(calm, impact, { matches: delta => delta > 12 })).toBeGreaterThan(40)
@@ -244,7 +266,7 @@ test('the reflected sky first bends directly under the drop at puddle contact', 
 
 test('the reflected canopy travels across the sky patch and leaves calm water behind', async ({ page }) => {
   await page.goto('/')
-  await page.getByRole('button', { name: 'Puddle', exact: true }).click()
+  await buttons(page)('Puddle').click()
   // Two strips of open sky on the far side of the landing point at 1280 × 720.
   const near = captureRegion(page, { x: 735, y: 465, width: 140, height: 17 })
   const far = captureRegion(page, { x: 735, y: 420, width: 140, height: 26 })
@@ -267,11 +289,12 @@ test('the reflected canopy travels across the sky patch and leaves calm water be
 test('steps through each approach to contact', async ({ page }) => {
   await page.goto('/')
   await page.setViewportSize({ width: 800, height: 500 })
-  const step = page.getByRole('button', { name: 'Step forward' })
+  const button = buttons(page)
+  const step = button('Step forward')
   const time = page.getByLabel('Scene time', { exact: true })
   const state = page.getByLabel('Drop state')
   for (const surface of ['Stone', 'Puddle']) {
-    await page.getByRole('button', { name: surface, exact: true }).click()
+    await button(surface).click()
     await expect(time).toHaveText('0.000 s')
     for (let i = 0; i < 17; i++) await step.press('Enter')
     await expect(time).toHaveText('0.142 s')
@@ -288,7 +311,7 @@ test('steps through each approach to contact', async ({ page }) => {
 test('a paused ripple holds, replays at both speeds and resets without wetting stone', async ({ page }) => {
   await page.goto('/')
   await page.setViewportSize({ width: 800, height: 500 })
-  const button = (name: string) => page.getByRole('button', { name, exact: true })
+  const button = buttons(page)
   const time = page.getByLabel('Scene time', { exact: true })
   const state = page.getByLabel('Drop state')
   await button('Puddle').click()
@@ -349,20 +372,21 @@ function landingPoint(before: PNG, after: PNG) {
 test('the visible landing stays in place at both speeds on a short screen', async ({ page }) => {
   await page.setViewportSize({ width: 568, height: 320 })
   await page.goto('/')
+  const button = buttons(page)
   for (const surface of ['Stone', 'Puddle']) {
     const clip = { x: surface === 'Stone' ? 150 : 290, y: 160, width: 130, height: 58 }
     const capture = captureRegion(page, clip)
-    await page.getByRole('button', { name: surface, exact: true }).click()
+    await button(surface).click()
     const ground = await capture()
-    await page.getByRole('button', { name: 'Normal speed' }).click()
-    await page.getByRole('button', { name: 'Play', exact: true }).click()
+    await button('Normal speed').click()
+    await button('Play').click()
     await expect(page.getByText(surface + ' contact')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible()
+    await expect(button('Replay')).toBeVisible()
     const normal = landingPoint(ground, await capture())
-    await page.getByRole('button', { name: 'Slow motion' }).click()
-    await page.getByRole('button', { name: 'Replay' }).click()
+    await button('Slow motion').click()
+    await button('Replay').click()
     await expect(page.getByText(surface + ' contact')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Replay' })).toBeVisible()
+    await expect(button('Replay')).toBeVisible()
     const slow = landingPoint(ground, await capture())
     expect(Math.hypot(normal.x - slow.x, normal.y - slow.y)).toBeLessThan(2)
     const readout = await page.getByLabel('Scene time').boundingBox()
