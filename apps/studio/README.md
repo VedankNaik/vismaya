@@ -47,6 +47,25 @@ For a repeatable comparison, choose **Puddle** in both bars and step forward 13 
 
 Run `pnpm exec playwright install --only-shell chromium` once for browser checks. Use `pnpm test` to exercise the controls and the failure screen, `pnpm typecheck` to check TypeScript and `pnpm build` to build the studio.
 
+### Laboratory comparison on 19 December 2026
+
+Local [issue #12](https://github.com/VedankNaik/vismaya/issues/12) review at `bc22a6b` on Windows with Intel Iris Xe, seed 1, still air and the 110.3625 mm preset gap.
+
+**Functional.** Playwright restored the same frozen 4.7 mm contact after orbit in Macro and Tracking. Returning to daylight restored the stone view. At 720p the Macro scale spanned about 72 pixels for 2 mm at the bead center. Changing the gap to 49.05 mm moved contact to 100.000 ms and the displayed incoming speed to 0.9810 m/s.
+
+**Physical.** Initial water was 54.36 µL and 54.25 mg for the 4.7 mm drip, or 268.08 µL and 267.55 mg for the experimental 8 mm case. Both reached 1.4715 m/s at 150.000 ms. Contact is rounded to the nearest microsecond (at most 0.0005 ms rounding error). The gravity-only fall remains **Approximated**. No independent speed or contact measurement establishes physical error. Compression removes the visible bead without tracking transferred water.
+
+**Visual.** In Chrome WebGPU, select Lab and compare Macro and Surface-level at 149, 150 and 151 ms with a 1 ms step. Local stills showed the airborne gap most clearly from the side. At contact the stone patch appeared abruptly. The water ring was faint against the plain reflection. The lower edge stayed on the target during the first millisecond of compression. Creator review remains open.
+
+**Performance.** Headless Playwright, muted puddle playback at 1/100× with Inspector open, 1280 × 720 drawing buffer. Read the studio's frame interval about 4.75 seconds after pressing Play. These are individual samples. Use stepping on the slower fallback.
+
+| Browser and backend | Daylight Overview, 8 mm baseline `8cb1a28` | Daylight Overview, 8 mm | Lab Tracking, 4.7 mm |
+| --- | ---: | ---: | ---: |
+| Chrome 159 WebGPU | 16.7 ms | 16.7 ms | 16.7 ms |
+| Chromium 160 WebGL 2 | 196.7 ms | 173.3 ms | 183.3 ms |
+
+The preview draws one view at the canvas's CSS dimensions. Work is bounded to one analytical sample per update, one 48 × 32 sphere, the 100 × 160 ground mesh and a flat water plane. Two 1024² stone maps and a 768² sky map are shared between views. No secondary droplets, simulation history, simultaneous views or adaptive quality changes.
+
 ### Contact inspection on 19 December 2026
 
 Local review of [issue #11](https://github.com/VedankNaik/vismaya/issues/11) at `6246638` on Windows, Intel Iris Xe, seed 1, fixed daylight, still air and the 8 mm prototype. Use the steps above on each surface in Overview and the matching close-up.
