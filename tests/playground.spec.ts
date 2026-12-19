@@ -73,14 +73,18 @@ async function dragView(page: Page, dx: number, dy: number) {
   await page.mouse.up()
 }
 
+async function inspectDripContact(page: Page) {
+  const button = buttons(page)
+  await page.getByText('Inspector', { exact: true }).click()
+  await button('4.7 mm drip').click()
+  await button('Jump to contact').click()
+}
+
 test('inspection views revisit the same drip and restore frozen contact after orbit', async ({ page }) => {
   await page.goto('/')
   const button = buttons(page)
   const views = page.getByLabel('Inspection view')
-  await expect(views).toBeVisible()
-  await page.getByText('Inspector', { exact: true }).click()
-  await button('4.7 mm drip').click()
-  await button('Jump to contact').click()
+  await inspectDripContact(page)
   const capture = captureRegion(page, { x: 420, y: 150, width: 440, height: 400 })
   const overview = await capture()
   let previous = overview
@@ -110,7 +114,6 @@ test('tracking holds the drip at a constant scale through flight, pause and repl
   await page.getByText('Inspector', { exact: true }).click()
   await button('4.7 mm drip').click()
   const views = page.getByLabel('Inspection view')
-  await expect(views.locator('option')).toContainText(['Tracking'])
   await views.selectOption({ label: 'Tracking' })
   const center = captureRegion(page, { x: 590, y: 310, width: 100, height: 100 })
   const scene = captureRegion(page, { x: 390, y: 160, width: 500, height: 390 })
@@ -137,10 +140,7 @@ test('tracking holds the drip at a constant scale through flight, pause and repl
 test('laboratory lighting and the scale at the drop follow the view without changing the release', async ({ page }) => {
   await page.goto('/')
   const button = buttons(page)
-  await expect(button('Laboratory')).toBeVisible()
-  await page.getByText('Inspector', { exact: true }).click()
-  await button('4.7 mm drip').click()
-  await button('Jump to contact').click()
+  await inspectDripContact(page)
   const views = page.getByLabel('Inspection view')
   await views.selectOption({ label: 'Macro' })
   const capture = captureRegion(page, { x: 450, y: 180, width: 380, height: 360 })
@@ -160,6 +160,31 @@ test('laboratory lighting and the scale at the drop follow the view without chan
   await button('Laboratory').click()
   await views.selectOption({ label: 'Macro' })
   expect(countChangedPixels(daylight, await capture())).toBeLessThan(10)
+})
+
+test('a small horizontal orbit preserves the side view elevation', async ({ page }) => {
+  await page.goto('/')
+  await buttons(page)('Laboratory').click()
+  await buttons(page)('Jump to contact').click()
+  await page.getByLabel('Inspection view').selectOption('Profile')
+  const sky = captureRegion(page, { x: 400, y: 300, width: 480, height: 50 })
+  const before = await sky()
+  await dragView(page, 1, 0)
+  expect(countChangedPixels(before, await sky())).toBeLessThan(100)
+})
+
+test('returning to orbit after leaving tracking in flight aims at the landing', async ({ page }) => {
+  await page.goto('/')
+  const button = buttons(page)
+  await page.getByLabel('Inspection view').selectOption('Tracking')
+  await button('Free flight').click()
+  await dragView(page, 120, 0)
+  await button('Jump to contact').click()
+  await button('Orbit').click()
+  const center = captureRegion(page, { x: 590, y: 310, width: 100, height: 100 })
+  const impact = await center()
+  await page.getByRole('slider').press('End')
+  expect(countChangedPixels(impact, await center())).toBeGreaterThan(500)
 })
 
 test('orbit keeps the paused landing point in place as the ground turns', async ({ page }) => {
@@ -609,6 +634,9 @@ test('the compact playback bar leaves first contact visible in Overview', async 
     expect(bar!.y).toBeGreaterThan(height / 2)
     const panel = await page.getByLabel('Drop measurements').boundingBox()
     expect(panel!.y + panel!.height).toBeLessThan(bar!.y)
+    const inspector = await page.getByText('Inspector', { exact: true }).boundingBox()
+    const view = await page.getByLabel('Inspection view').boundingBox()
+    expect(inspector!.x + inspector!.width <= view!.x || inspector!.y >= view!.y + view!.height).toBe(true)
     const capture = captureRegion(page, {
       x: width / 2, y: height / 2, width: width / 2, height: Math.floor(bar!.y - height / 2),
     })

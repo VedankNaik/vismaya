@@ -30,7 +30,7 @@ Choose a view in **Inspect…** above the scene. The inspection views follow the
 | Surface-level | The lower edge approaching the target. Like Macro, this frames the landing, so a high release starts outside the view. |
 | Tracking | The camera translates with the bead and holds when paused. Use Home to inspect the release and Play to follow it down. |
 
-Drag to orbit frozen contact. Manual movement leaves the preset. Select it again at the same window size to restore the framing, or use **Overview** for both surfaces. Keep stills local.
+Drag to orbit frozen contact. Orbiting in Tracking keeps following the drop from the new angle. Moving or looking in Free flight detaches the camera. Select the preset again at the same window size to restore the framing, or use **Overview** for both surfaces. Keep stills local.
 
 ## Inspect a suspended drop
 

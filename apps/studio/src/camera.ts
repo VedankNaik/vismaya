@@ -42,8 +42,7 @@ export function setupCamera(
   }
   let preset: CameraPreset | undefined
   let fitPath = true
-  const trackingPivot = new Vector3()
-  let tracking = false
+  let trackingOffset: Vector3 | undefined
   let surface: Surface = 'Stone'
   let release = prototypeRelease
   let closeUp: Surface | undefined
@@ -53,9 +52,13 @@ export function setupCamera(
   const keys = new Set<string>()
   let lastMove = 0
 
+  function orbitPivot() {
+    return trackingOffset ? dropCenter : landing[closeUp ?? surface]
+  }
+
   function setMode(free: boolean) {
     if (flying && !free && !preset) {
-      camera.lookAt(tracking ? trackingPivot : landing[closeUp ?? surface])
+      camera.lookAt(orbitPivot())
       redraw()
     }
     flying = free
@@ -70,6 +73,7 @@ export function setupCamera(
 
   window.addEventListener('keydown', event => {
     if (!flying || event.ctrlKey || event.metaKey || event.altKey || event.repeat) return
+    if (event.target instanceof HTMLInputElement && event.target.type === 'number') return
     if (!flightKeys.has(event.code)) return
     if (!keys.size) lastMove = performance.now()
     keys.add(event.code)
@@ -89,7 +93,7 @@ export function setupCamera(
     move.y += axis(rise)
     if (!seconds || !move.lengthSq()) return
     camera.position.addScaledVector(move.normalize(), 0.18 * seconds)
-    if (preset) markPreset()
+    leavePreset()
     redraw()
   }
 
@@ -118,13 +122,19 @@ export function setupCamera(
     }
   }
 
+  function leavePreset() {
+    if (preset) markPreset()
+    // Orbit preserves the tracking distance. Manual flight detaches completely.
+    if (flying) trackingOffset = undefined
+    else trackingOffset?.copy(camera.position).sub(dropCenter)
+  }
+
   function select(view: CameraPreset) {
     markPreset(view)
     closeUp = view === 'Stone' || view === 'Puddle' ? view : undefined
     fitPath = view in presets || view === 'Profile'
-    tracking = view === 'Tracking'
-    if (tracking) trackingPivot.copy(dropCenter)
     resize()
+    trackingOffset = view === 'Tracking' ? camera.position.clone().sub(dropCenter) : undefined
   }
 
   let drag: PointerEvent | undefined
@@ -140,16 +150,16 @@ export function setupCamera(
     const dy = event.clientY - drag.clientY
     drag = event
     if (!dx && !dy) return
-    const pivot = tracking ? trackingPivot : landing[closeUp ?? surface]
-    // In orbit, keep the landing point at the same coordinates in the rotated camera.
+    const pivot = orbitPivot()
+    // Keep the pivot at the same coordinates in the rotated camera.
     const offset = camera.position.clone().sub(pivot).applyQuaternion(camera.quaternion.clone().invert())
     camera.rotation.y -= dx * 0.005
-    camera.rotation.x = MathUtils.clamp(camera.rotation.x - dy * 0.005, -1.5, flying ? 1.5 : -0.08)
+    camera.rotation.x = MathUtils.clamp(camera.rotation.x - dy * 0.005, -Math.PI / 2, flying ? Math.PI / 2 : 0)
     if (!flying) {
       camera.position.copy(offset.applyQuaternion(camera.quaternion)).add(pivot)
       if (fitPath) fitFall(closeUp ?? surface, above, below, release)
     }
-    if (preset) markPreset()
+    leavePreset()
     redraw()
   }
 
@@ -159,15 +169,12 @@ export function setupCamera(
   }
   toolbar.hidden = false
   select('Overview')
-  function setRelease(value: Surface, next: typeof release) {
-    if (preset === 'Tracking') {
-      camera.position.add(dropCenter).sub(trackingPivot)
-      trackingPivot.copy(dropCenter)
-    }
-    if (release === next && surface === value) return
-    surface = value
+  function updateForSample(target: Surface, next: typeof release) {
+    if (trackingOffset) camera.position.copy(dropCenter).add(trackingOffset)
+    if (release === next && surface === target) return
+    surface = target
     release = next
     resize()
   }
-  return { resize, fly, setRelease, updateScale }
+  return { resize, fly, updateForSample, updateScale }
 }
