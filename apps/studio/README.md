@@ -9,12 +9,28 @@ From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen
 ## Repeat a fall
 
 1. Choose **Stone** or **Puddle** in the bottom playback bar. Either choice returns the drop to rest above that surface.
-2. Choose **Speed** (1×, 1/4×, 1/16×, 1/100×, 1/500× or 1/1000×). **Play** starts or resumes the fall. Pause at any point. Playback holds at 250 ms on stone and 400 ms on water. **Replay** repeats the selected fall.
-3. The clock beside the slider shows elapsed scene time. **Contact** shows the signed time from first contact. Press it to pause exactly at 150.000 ms. Select **Step** (10, 1, 0.5, 0.1 or 0.05 ms) independently of speed. Step backward once at 0.05 ms to see dry stone or still water at 149.950 ms. Step forward twice to compare contact and the next instant. The slider arrow keys use the same interval. Drag to seek or use Home and End to reach either endpoint.
-4. Open **Inspector** for the original equivalent diameter, the gap from the bottom of the drop to the target, fall speed and landing surface. At contact the inspector holds the incoming speed as **Impact speed**. The prototype has no velocity model for the compressed liquid.
-5. **Reset** restores stone, 1×, 10 ms steps and scene time zero. The camera stays where you left it. Each run starts with seed 1, fixed daylight, still air and no earlier contacts.
+2. Open **Inspector**. Choose **4.7 mm drip** or **8 mm original** for a 110.3625 mm gap between the bottom of the drop and the target. For a custom release, enter a diameter (1–8 mm) and height (10–200 mm), then press **Apply release**. This pauses at rest. Changing surfaces keeps the release.
+3. Choose **Speed** (1×, 1/4×, 1/16×, 1/100×, 1/500× or 1/1000×). **Play** starts or resumes the fall. Pause at any point. Playback holds 100 ms after contact on stone and 250 ms after contact on water. **Replay** repeats the selected fall.
+4. The clock beside the slider shows elapsed scene time. **Contact** shows the signed time from first contact. Press it to pause at contact (150.000 ms for both presets). Select **Step** (10, 1, 0.5, 0.1 or 0.05 ms) independently of speed. Step backward once at 0.05 ms to see dry stone or still water. Step forward twice to compare contact and the next instant. The slider arrow keys use the same interval. Drag to seek or use Home and End to reach either endpoint.
+5. **Reset** restores the 8 mm original, stone, 1×, 10 ms steps and scene time zero. The view selection and lighting stay as chosen. Each run starts with seed 1, still air and no earlier contacts.
 
-The studio samples the drop directly from scene time using [NASA Glenn’s free fall model](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/free-falling-objects/). This short fall uses a constant 9.81 m/s² and ignores air resistance. The drop starts about 11 cm above the selected surface. Its 4 mm radius is exaggerated for inspection. The scene uses a procedural sky, a simplified lens effect and a contact shadow. The stone is flat around its landing point, 3 mm above the standing water.
+The studio samples [free fall](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/free-falling-objects/) from rest at 9.81 m/s² without drag. The inspector reports the gap and speed, holding the incoming **Impact speed** after contact. For diameter D in metres, initial volume is πD³/6. Multiplying by 998 kg/m³ gives the initial mass of fresh water. The [research note](../../research/monsoon/single-drop.md#flight-from-a-drip) traces the 4.7 ± 0.4 mm diameter to a measured faucet drip. Only the size is comparable here. The input bounds are exploration limits. No release height has been validated. The wet footprint, compression and ripple still use prototype timings and extents irrespective of the supplied water.
+
+## Compare the same release in the laboratory
+
+Choose **4.7 mm drip**, **Contact**, then **Lab**. This switches to neutral lighting, a plain backdrop and a simplified reflection. Exposure and focus remain fixed. The scale bar measures a horizontal length at the depth of the drop center, then the landing point once the bead disappears. Perspective changes the scale at other depths. Toggle **Lab** again to compare daylight at the same instant.
+
+Choose a view in **Inspect…** above the scene. The inspection views follow the target selected in the playback bar. Camera magnification leaves the physical dimensions unchanged.
+
+| View | What to compare |
+| --- | --- |
+| Macro | Magnified contact at a fixed angle. Step backward 1 ms, then through contact and compression. |
+| Profile | The entire path from the side. Compare the vertical gap and landing time. |
+| Top-down | The footprint or ripple around the landing point. |
+| Surface-level | The lower edge approaching the target. Like Macro, this frames the landing, so a high release starts outside the view. |
+| Tracking | The camera translates with the bead and holds when paused. Use Home to inspect the release and Play to follow it down. |
+
+Drag to orbit frozen contact. Manual movement leaves the preset. Select it again at the same window size to restore the framing, or use **Overview** for both surfaces. Keep stills local.
 
 ## Inspect a suspended drop
 

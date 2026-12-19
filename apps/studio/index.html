@@ -29,7 +29,27 @@
               <dt>Gap</dt><dd id="gap"></dd>
               <dt id="velocity-label">Speed</dt><dd id="velocity"></dd>
               <dt>Landing surface</dt><dd id="surface"></dd>
+              <dt>Initial volume</dt><dd id="volume"></dd>
+              <dt>Initial mass</dt><dd id="mass"></dd>
             </dl>
+            <form aria-label="Prescribed release">
+              <strong>Release from rest</strong>
+              <div class="switch">
+                <button type="button" id="drip">4.7 mm drip</button>
+                <button type="button" id="prototype">8 mm original</button>
+              </div>
+              <label>Diameter (mm)
+                <input id="size" type="number" min="1" max="8" step="0.1" required>
+              </label>
+              <label>Release height (mm)
+                <input id="height" type="number" min="10" max="200" step="0.0001" required>
+              </label>
+              <button type="submit">Apply release</button>
+              <p id="range"></p>
+              <p>Timusk measured faucet diameters of 4.7 ± 0.4 mm. Other sizes are experimental. Try 1–8 mm across a 10–200 mm gap.</p>
+              <p>Approximated fall · fresh water at 998 kg/m³, spherical drop, gravity 9.81 m/s², still air without drag.</p>
+              <p>Unsupported here · detachment, rain at speed, deformation in flight and splash prediction.</p>
+            </form>
           </details>
         </div>
       </header>
@@ -44,8 +64,20 @@
           <button id="orbit" title="Drag to orbit the landing point">Orbit</button>
           <button id="flight" title="Drag to look · WASD to move · Q down · E up">Free flight</button>
         </div>
+        <div class="switch inspection">
+          <select aria-label="Inspection view" id="inspection">
+            <option value="" disabled>Inspect…</option>
+            <option>Macro</option>
+            <option>Profile</option>
+            <option>Top-down</option>
+            <option>Surface-level</option>
+            <option>Tracking</option>
+          </select>
+          <button id="lab" aria-label="Laboratory" title="Toggle laboratory lighting and scale" aria-pressed="false">Lab</button>
+        </div>
       </nav>
       <section aria-label="Drop playback" hidden>
+        <div id="scale" aria-label="Scale at drop" title="Scale in the image plane through the drop center" hidden></div>
         <div class="readout">
           <span aria-label="Drop state"></span>
           <input type="range" aria-label="Inspect fall" min="0" value="0">
