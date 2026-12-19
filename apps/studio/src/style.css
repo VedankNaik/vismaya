@@ -7,8 +7,10 @@ body {
   font-variant-numeric: tabular-nums;
 }
 main { position: relative; height: 100dvh; isolation: isolate }
-canvas { position: absolute; width: 100%; height: 100%; z-index: -2 }
+canvas { position: absolute; width: 100%; height: 100%; z-index: -2; touch-action: none; cursor: grab }
+canvas:active { cursor: grabbing }
 main::before {
+  pointer-events: none;
   content: '';
   position: absolute;
   inset: 0;
@@ -16,6 +18,7 @@ main::before {
   background: linear-gradient(180deg, #071518a3, transparent 29%, transparent 63%, #041012b8);
 }
 header {
+  pointer-events: none;
   display: flex;
   justify-content: space-between;
   align-items: flex-start;
@@ -70,6 +73,41 @@ h1 {
   line-height: 1.6;
 }
 
+nav {
+  position: absolute;
+  top: clamp(16px, min(2.5vw, 4vh), 40px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 4px;
+  background: #0c1a1de0;
+  border: 1px solid #ffffff38;
+  border-radius: 20px;
+}
+nav:not([hidden]) { display: flex; gap: 6px }
+nav button { min-height: 32px; font-size: 13px; padding: 0 10px; white-space: nowrap }
+nav svg { width: 16px; height: 16px; margin: 0 6px; color: #b6efdf }
+@media (max-width: 920px) {
+  .graphics { flex-direction: column; align-items: flex-end; gap: 6px }
+  nav button { font-size: 12px; padding: 0 6px }
+}
+@media (max-width: 740px) and (max-height: 720px), (min-width: 540px) and (max-width: 740px), (max-height: 560px) {
+  h1 { display: none }
+  header { padding: 12px }
+  .brand { font-size: 9px; gap: 3px }
+}
+@media (max-width: 620px) {
+  nav svg { display: none }
+}
+@media (max-width: 539px) and (max-height: 560px) {
+  .brand { display: none }
+  nav { left: 8px; top: 8px; transform: none }
+}
+@media (max-width: 539px) and (min-height: 561px) and (max-height: 720px) {
+  nav { top: 68px }
+}
+@media (max-width: 539px) and (min-height: 721px) {
+  nav { top: 100px }
+}
 section {
   position: absolute;
   bottom: 5%;
@@ -135,14 +173,11 @@ input {
   .controls { flex-wrap: wrap; gap: 6px; padding: 8px }
   .transport { order: 1; width: 100%; justify-content: center; gap: 12px }
   button { padding: 0 8px; font-size: 13px }
-  .graphics { flex-direction: column; align-items: flex-end; gap: 6px }
   .readout { gap: 8px; font-size: 12px; margin-bottom: 8px }
 }
 @media (max-height: 560px) {
   section { bottom: 2% }
   .controls { padding: 4px 8px }
-  header { padding: 12px }
-  h1 { font-size: 32px }
   .readout { margin-bottom: 6px }
 }
 

@@ -2,17 +2,23 @@ import {
   MathUtils, Vector3, DirectionalLight, HemisphereLight, Mesh, MeshStandardNodeMaterial,
   PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, MeshBasicNodeMaterial,
 } from 'three/webgpu'
-import { color, mix, positionWorld, smoothstep, normalView, vec3, cameraPosition,
+import { color, mix, positionWorld, smoothstep, normalView, normalWorldGeometry, vec3, cameraPosition,
   vec2, texture, uniform, distance, reflect } from 'three/tsl'
 import { reflectedSky, stoneTextures } from './daylight'
 
 export type Surface = 'Stone' | 'Puddle'
+export type CameraPreset = 'Overview' | Surface
 export const contact = 0.15
 const absorptionTime = 0.1
 const rippleTime = 0.25
 const compressionTime = 0.025
 const seed = 1
 const stoneHeight = 0.003
+const radius = 0.004
+
+function gapAt(time: number) {
+  return 0.5 * 9.81 * (contact ** 2 - Math.min(time, contact) ** 2)
+}
 
 export function duration(surface: Surface) {
   return contact + (surface === 'Stone' ? absorptionTime : rippleTime)
@@ -21,13 +27,42 @@ export function duration(surface: Surface) {
 export function createScene() {
   const scene = new Scene()
   const camera = new PerspectiveCamera(32, 1, 0.01, 10)
-  function frame(width: number, height: number) {
+  // Both surfaces use the same seeded distance from the center.
+  const offset = 0.045 + 0.012 * MathUtils.seededRandom(seed)
+  const landing = {
+    Stone: new Vector3(-offset, stoneHeight, 0),
+    Puddle: new Vector3(offset, 0, 0),
+  }
+  function frame(preset: CameraPreset, width: number, height: number) {
     camera.aspect = width / height
-    // Keep both landing points clear of the controls on narrow or short screens.
-    const scale = Math.max(1, 0.86 / camera.aspect, 470 / height)
-    const targetHeight = 0.047
-    camera.position.set(0, targetHeight + 0.123 * scale, 0.34 * scale)
-    camera.lookAt(0, targetHeight, 0)
+    camera.zoom = 1
+    if (preset === 'Overview') {
+      // Keep both landing points clear of the controls on narrow or short screens.
+      const scale = Math.max(1, 0.86 / camera.aspect, 470 / height)
+      camera.position.set(0, 0.047 + 0.123 * scale, 0.34 * scale)
+      camera.lookAt(0, 0.047, 0)
+    } else {
+      // Look down the fall steeply enough to include both release and contact.
+      const target = landing[preset].clone()
+      target.y += 0.061
+      camera.position.set(0, 0.17, 0.102).add(target)
+      camera.lookAt(target)
+    }
+    camera.updateProjectionMatrix()
+  }
+
+  // Fit the entire path, independent of the current instant. The studio supplies
+  // the clear fractions of the upper and lower halves of the viewport.
+  function fitFall(surface: Surface, above: number, below: number) {
+    const release = landing[surface].clone()
+    release.y += gapAt(0) + radius
+    camera.worldToLocal(release)
+    const impact = camera.worldToLocal(landing[surface].clone())
+    const slope = Math.tan(MathUtils.degToRad(camera.fov / 2))
+    if (release.z >= -radius || impact.z >= 0) return
+    const top = (release.y + radius) / (-release.z - radius)
+    const bottom = impact.y / impact.z
+    camera.zoom = slope / Math.max(slope, top / above, bottom / below)
     camera.updateProjectionMatrix()
   }
 
@@ -41,7 +76,7 @@ export function createScene() {
   for (let i = 0; i < vertices.count; i++) {
     // Concentrate mesh detail near the two impacts.
     const depth = vertices.getZ(i)
-    const z = depth - 4 * (Math.max(0, -depth - 0.15) / 0.25) ** 4
+    const z = depth + Math.sign(depth) * 4 * (Math.max(0, Math.abs(depth) - 0.15) / 0.25) ** 4
     vertices.setZ(i, z)
     const x = vertices.getX(i)
     if (Math.abs(x) > 0.299) vertices.setX(i, Math.sign(x) * 4)
@@ -80,9 +115,13 @@ export function createScene() {
   const normal = vec3(tilt.x, 1, tilt.y).normalize()
   const ray = positionWorld.sub(cameraPosition).normalize()
   const reflected = reflect(ray, normal)
-  const skyUV = reflected.xy.div(reflected.z).mul(vec2(-0.83, -1.25)).add(vec2(0.5, 0))
   const skyMap = reflectedSky()
-  const reflection = texture(skyMap, skyUV).rgb
+  // Mirror the canopy behind the viewer and bound the projection at side angles.
+  function skyUV(direction: typeof reflected) {
+    return direction.xy.div(direction.z.abs().max(0.7)).mul(vec2(0.83, 1.25)).add(vec2(0.5, 0))
+  }
+  scene.backgroundNode = texture(skyMap, skyUV(normalWorldGeometry))
+  const reflection = texture(skyMap, skyUV(reflected)).rgb
   // The face tilted away from the viewer reflects more sky at grazing incidence.
   const reflectance = ray.dot(normal).sub(ray.y).mul(1.8).add(0.72).clamp()
   puddle.colorNode = mix(color(0x143336).mul(grain).mul(shade), reflection, reflectance)
@@ -95,17 +134,13 @@ export function createScene() {
   const highlight = normalView.dot(vec3(-0.45, 0.61, 0.65))
   const glint = smoothstep(0.89, 1, highlight).pow(5)
   dropMaterial.colorNode = mix(color(0xe1fcff), refracted, rim).add(glint)
-  const radius = 0.004
   const drop = new Mesh(new SphereGeometry(radius, 48, 32), dropMaterial)
   scene.add(drop)
 
-  // Both surfaces use the same seeded distance from the center.
-  const offset = 0.045 + 0.012 * MathUtils.seededRandom(seed)
   function placeDrop(surface: Surface, time: number) {
     const onStone = surface === 'Stone'
     // Free fall from rest. End exactly when the bottom of the drop touches.
-    const gap = 0.5 * 9.81 * (contact ** 2 - Math.min(time, contact) ** 2)
-    const height = onStone ? stoneHeight : 0
+    const gap = gapAt(time)
     const age = Math.max(0, time - contact)
     const soaking = onStone && time >= contact
     const progress = soaking ? Math.min(1, age / absorptionTime) : 0
@@ -115,11 +150,12 @@ export function createScene() {
     beadScaleY.value = thickness
     drop.visible = thickness > 0
     drop.scale.y = thickness
-    drop.position.set(onStone ? -offset : offset, height + gap + radius * thickness, 0)
+    drop.position.copy(landing[surface])
+    drop.position.y += gap + radius * thickness
     dropCenter.value.copy(drop.position)
     rippleRadius.value = 0.0055 + age * 0.24
     rippleStrength.value = !onStone && time >= contact ? -0.105 / (1 + age * 3) : 0
     wetRadius.value = soaking ? 0.009 + 0.004 * Math.sqrt(progress) : 0
   }
-  return { scene, camera, frame, placeDrop }
+  return { scene, camera, frame, fitFall, landing, placeDrop }
 }

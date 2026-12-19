@@ -22,6 +22,18 @@
           <span id="timing"></span>
         </div>
       </header>
+      <nav aria-label="Camera" hidden>
+        <div class="switch" role="group" aria-label="Camera presets">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 7h5l2-3h6l2 3h5v13H2Z"/><circle cx="12" cy="13" r="4"/></svg>
+          <button id="overview">Overview</button>
+          <button id="stone-view" aria-label="Stone close-up" title="Stone close-up">Stone</button>
+          <button id="puddle-view" aria-label="Puddle close-up" title="Puddle close-up">Puddle</button>
+        </div>
+        <div class="switch" role="group" aria-label="Camera mode">
+          <button id="orbit" title="Drag to orbit the landing point">Orbit</button>
+          <button id="flight" title="Drag to look · WASD to move · Q down · E up">Free flight</button>
+        </div>
+      </nav>
       <section aria-label="Drop playback" hidden>
         <div class="readout">
           <span aria-label="Drop state"></span>
