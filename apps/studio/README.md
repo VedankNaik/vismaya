@@ -8,12 +8,23 @@ From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen
 
 ## Repeat a fall
 
-1. Choose **Stone** on the left or **Puddle** on the right. Either choice returns the drop to rest above that surface.
+1. Choose **Stone** or **Puddle** in the bottom playback bar. Either choice returns the drop to rest above that surface.
 2. Select **1×** for normal speed or **1/16×** for slow motion. Press **Play**. Press again to pause or resume. Playback holds at 0.250 s on stone and 0.400 s on water. Press **Replay** to repeat.
 3. From the start, press **Step forward** 17 times. At 0.142 s the drop should still be airborne. Step once more to inspect contact at 0.150 s. Keep stepping to see the wet mark spread on stone or the reflected canopy bend around the ripple. Scrub back before contact to restore dry stone and still water.
-4. **Reset** restores stone, 1× and scene time zero. Seed 1, fixed daylight, still air and the comparison camera are constant. Each run starts with no earlier contacts.
+4. **Reset** restores stone, 1× and scene time zero. The camera stays where you left it. Each run starts with seed 1, fixed daylight, still air and no earlier contacts.
 
-The studio samples the drop directly from scene time using [NASA Glenn’s free fall model](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/free-falling-objects/). This short fall uses a constant 9.81 m/s² and ignores air resistance. The drop starts about 11 cm above the selected surface. Its 4 mm radius is exaggerated for inspection. The fixed camera uses a procedural sky, a simplified lens effect and a contact shadow. The stone is flat around its landing point, 3 mm above the standing water.
+The studio samples the drop directly from scene time using [NASA Glenn’s free fall model](https://www1.grc.nasa.gov/beginners-guide-to-aeronautics/free-falling-objects/). This short fall uses a constant 9.81 m/s² and ignores air resistance. The drop starts about 11 cm above the selected surface. Its 4 mm radius is exaggerated for inspection. The scene uses a procedural sky, a simplified lens effect and a contact shadow. The stone is flat around its landing point, 3 mm above the standing water.
+
+## Inspect a suspended drop
+
+The top bar controls the camera during playback and while paused. **Overview** opens on both surfaces. **Stone** and **Puddle** frame the corresponding landing areas. You can look at either one without changing the drop's destination, speed or scene time.
+
+| Mode | Controls |
+| --- | --- |
+| **Orbit** | Drag across the scene to circle the landing point or change elevation. Overview uses the surface selected below. A close-up uses its own landing point. |
+| **Free flight** | Drag to look around. Hold **W/S** to move forward or back along the viewing direction, **A/D** to move sideways and **Q/E** to descend or rise. |
+
+For a repeatable comparison, choose **Puddle** in both bars and step forward 16 times to 0.133 s. Capture the view, orbit, then switch to free flight and move sideways. Select **Puddle** again in the top bar to restore the exact framing at the same window size. Compare the drop and shoreline with the first capture. Press **Play** to continue from that instant. Selecting a preset keeps your camera mode.
 
 ## Checks
 

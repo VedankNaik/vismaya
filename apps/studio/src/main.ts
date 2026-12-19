@@ -1,5 +1,6 @@
 import { WebGPUBackend, WebGPURenderer, UnsignedByteType } from 'three/webgpu'
 import { setupPlayback } from './playback'
+import { setupCamera } from './camera'
 import { createScene } from '@vismaya/monsoon'
 
 async function start() {
@@ -9,17 +10,19 @@ async function start() {
   document.querySelector('#backend')!.textContent =
     renderer.backend instanceof WebGPUBackend ? 'WebGPU' : 'WebGL 2'
 
-  const { scene, camera, frame, placeDrop } = createScene()
+  const monsoon = createScene()
   let dirty = true
+  const controls = setupCamera(canvas, monsoon, () => { dirty = true })
   const advance = setupPlayback((surface, time) => {
-    placeDrop(surface, time)
+    controls.setSurface(surface)
+    monsoon.placeDrop(surface, time)
     dirty = true
   })
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
     dirty = true
     renderer.setSize(width, height, false)
-    frame(width, height)
+    controls.resize()
     document.querySelector('#resolution')!.textContent = `${canvas.width} × ${canvas.height}`
   }
   resize()
@@ -32,12 +35,13 @@ async function start() {
   let frames = 0
   renderer.setAnimationLoop(now => {
     advance(now)
+    controls.fly(now)
     // Measure one warm-up sample, then only draw when the view changes.
     if (!dirty && timing.textContent) {
       lastFrame = 0
       return
     }
-    renderer.render(scene, camera)
+    renderer.render(monsoon.scene, monsoon.camera)
     dirty = false
     if (warmup > 0) {
       warmup--
