@@ -132,9 +132,10 @@ export function createScene() {
   // A traveling crest with weaker trailing waves tilts the reflected view of the sky.
   const rippleRadius = uniform(0)
   const rippleStrength = uniform(0)
+  const rippleWidth = uniform(0.004)
   const radial = positionWorld.xz.sub(dropCenter.xz).div(fromImpact.max(0.004))
   const behind = rippleRadius.sub(fromImpact)
-  const envelope = smoothstep(-0.004, 0, behind).mul(smoothstep(0, 0.023, behind).oneMinus())
+  const envelope = smoothstep(rippleWidth.negate(), 0, behind).mul(smoothstep(0, 0.023, behind).oneMinus())
   const slope = behind.mul(2 * Math.PI / 0.012).cos().mul(envelope).mul(rippleStrength)
   const tilt = radial.mul(slope)
   const normal = vec3(tilt.x, 1, tilt.y).normalize()
@@ -198,7 +199,8 @@ export function createScene() {
   dropMaterial.colorNode = mix(reflectedLight, transmittedLight, fresnel.oneMinus().mul(escape)).add(glint)
   scene.add(drop)
 
-  function placeDrop(surface: Surface, time: number, { sample, contact }: Release) {
+  function placeDrop(surface: Surface, time: number, release: Release) {
+    const { sample, contact } = release
     const onStone = surface === 'Stone'
     targetHeight.value = landing[surface].y
     const { horizontal, vertical, gap, speed } = sample(time)
@@ -215,9 +217,17 @@ export function createScene() {
     drop.position.copy(landing[surface])
     drop.position.y += gap + drop.scale.y
     dropCenter.value.copy(drop.position)
-    rippleRadius.value = 0.0055 + age * 0.24
+    // Preserve the original reference shot. For prescribed drips, grow
+    // the prototype footprint over two diameter transit times. This
+    // is a visual transition, not a prediction of spreading or recoil.
+    const original = release.diameter === prototypeRelease.diameter && !release.drag &&
+      !release.elongation && !release.initialSpeed && release.height === prototypeRelease.height
+    const onset = original ? 1 :
+      Math.sqrt(Math.min(1, age * speed / (2 * release.diameter)))
+    rippleRadius.value = 0.0055 * onset + age * 0.24
+    rippleWidth.value = Math.max(1e-6, 0.004 * onset)
     rippleStrength.value = !onStone && time >= contact ? -0.105 / (1 + age * 3) : 0
-    wetRadius.value = soaking ? 0.009 + 0.004 * Math.sqrt(progress) : 0
+    wetRadius.value = soaking ? 0.009 * onset + 0.004 * Math.sqrt(progress) : 0
     return { gap, speed, width: 2 * horizontal, height: 2 * vertical,
       volume: 4 * Math.PI * horizontal ** 2 * vertical / 3 }
   }

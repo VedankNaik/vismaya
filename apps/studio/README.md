@@ -82,6 +82,12 @@ Each release builds at most 2,500 midpoint steps of 0.1 ms. The first crossing u
 
 The prototype lens now fades during compression. Compare the 4.7 mm preset from rest over the puddle in Lab at Surface-level from +14 to +25 ms in 1 ms steps. At +16 ms the bright white disc gave way to a muted reflection. The fade is a visual approximation. The flight and first contact remain fully opaque in the render pass, with transmission computed in the shader. Repeating the timing check gave 16.7 ms on WebGPU and 210.0 ms on WebGL 2.
 
+#### First visible surface response
+
+With the 4.7 mm drip at 0.35 m/s, compare Stone and Puddle from Surface-level. Step from 118.861 ms to 118.911 ms, then forward 1, 4 and 10 ms from contact. The response starts at the landing point with zero area. The inspector switches to contact on the same sample. The earlier prototype immediately showed a 9 mm wet radius or a 5.5 mm ripple crest.
+
+For prescribed drips the starting footprint grows with the square root of elapsed time, reaching the prototype scale after two diameter transit times (about 6.26 ms in this example). This visual approximation leaves the compression timing and flight calculation unchanged. It does not model liquid transfer, spreading, recoil or cavity formation. The original 8 mm reference settings retain their previous immediate response for comparison.
+
 ### Laboratory comparison on 19 December 2026
 
 Local [issue #12](https://github.com/VedankNaik/vismaya/issues/12) review at `bc22a6b` on Windows with Intel Iris Xe, seed 1, still air and the 110.3625 mm preset gap.

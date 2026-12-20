@@ -154,9 +154,18 @@ test('the moving lower pole sets the same first response on both targets', async
     await expect(flight).toContainText('Airborne volume54.36 µL')
     const stone = surface === 'Stone'
     const capture = captureRegion(page, stone ? stoneStrip : puddleStrip)
-    await revisitContact(page, capture, await capture(), stone ? darkens : brightens, 40)
+    // At the instant of contact the footprint still has zero area. The
+    // first measurable spread in Overview follows the geometric event.
+    const contact = await capture()
+    await page.getByLabel('Step size').selectOption('1000')
+    for (let i = 0; i < 4; i++) await button('Step forward').click()
+    const spread = await capture()
+    expect(countChangedPixels(contact, spread, { matches: stone ? darkens : brightens })).toBeGreaterThan(40)
+    await button('Jump to contact').click()
+    expect(countChangedPixels(contact, await capture())).toBeLessThan(5)
     await page.getByLabel('Step size').selectOption('50')
     await button('Step backward').click()
+    expect(countChangedPixels(await capture(), contact, { matches: stone ? darkens : brightens })).toBeLessThan(5)
     await expect(inspector).toContainText('Gap0.074 mm')
     await expect(page.getByLabel('Drop state')).toHaveText('Airborne')
   }
