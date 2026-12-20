@@ -132,6 +132,69 @@ test('the prescribed drip alternates long and flat while retaining its supplied 
   }
 })
 
+test('the faucet comparison follows the applied release, apart from the flight model', async ({ page }) => {
+  await page.goto('/')
+  const button = buttons(page)
+  await page.getByText('Inspector', { exact: true }).click()
+  const flight = page.getByLabel('Flight measurements')
+  const status = (comparable: boolean) =>
+    page.getByText(comparable ? 'Comparable inputs' : 'Outside comparison', { exact: true })
+  const apply = async (values: Record<string, string>, dragOn = true) => {
+    for (const [label, value] of Object.entries(values)) await page.getByLabel(label).fill(value)
+    await page.getByLabel('Still-air drag').setChecked(dragOn)
+    await button('Apply release').click()
+  }
+  await expect(page.getByText('Faucet comparison', { exact: true })).toBeVisible()
+  await expect(status(false)).toBeVisible()
+  await button('4.7 mm drip').click()
+  // The 4.7 mm preset starts at rest, so it is not the faucet release.
+  await expect(status(false)).toBeVisible()
+  await expect(flight).toContainText('Flight modelApproximated')
+  await apply({ 'Release speed (m/s)': '0.35' })
+  await expect(status(true)).toBeVisible()
+  await expect(status(false)).toHaveCount(0)
+  await expect(flight).toContainText('Flight modelApproximated')
+  await expect(flight).toContainText('Period vs reference29.63 vs ≈30 ms')
+  for (const edge of ['0.30', '0.40']) {
+    await apply({ 'Release speed (m/s)': edge })
+    await expect(status(true)).toBeVisible()
+  }
+  for (const edge of ['4.3', '5.1']) {
+    await apply({ 'Diameter (mm)': edge })
+    await expect(status(true)).toBeVisible()
+    await expect(flight).toContainText('Flight modelApproximated')
+  }
+  const outside: Record<string, string>[] = [
+    { 'Diameter (mm)': '4.2' }, { 'Diameter (mm)': '5.2' },
+    { 'Diameter (mm)': '4.7', 'Release speed (m/s)': '0.29' }, { 'Release speed (m/s)': '0.4' , 'Elongation (%)': '4.9' },
+  ]
+  for (const values of outside) {
+    await apply({ 'Diameter (mm)': '4.7', 'Release speed (m/s)': '0.35', 'Elongation (%)': '5', ...values })
+    await expect(status(false)).toBeVisible()
+    await expect(flight).toContainText('Period vs referenceUnavailable')
+  }
+  // Drag off leaves the comparison but the diameter is still measured.
+  await apply({ 'Diameter (mm)': '4.7', 'Release speed (m/s)': '0.35', 'Elongation (%)': '5' }, false)
+  await expect(status(false)).toBeVisible()
+  await expect(flight).toContainText('Flight modelExperimental')
+  // Rest with no elongation has nothing to compare.
+  await apply({ 'Release speed (m/s)': '0', 'Elongation (%)': '0' })
+  await expect(status(false)).toBeVisible()
+  await expect(flight).toContainText('Period vs referenceUnavailable')
+  // Presets and reset follow the same rule.
+  await apply({ 'Release speed (m/s)': '0.35', 'Elongation (%)': '5' })
+  await expect(status(true)).toBeVisible()
+  await button('8 mm original').click()
+  await expect(status(false)).toBeVisible()
+  await apply({ 'Diameter (mm)': '4.7', 'Release speed (m/s)': '0.35', 'Elongation (%)': '5' })
+  await button('4.7 mm drip').click()
+  await expect(status(false)).toBeVisible()
+  await apply({ 'Release speed (m/s)': '0.35' })
+  await expect(status(true)).toBeVisible()
+  await button('Reset').click()
+  await expect(status(false)).toBeVisible()
+})
+
 test('the moving lower pole sets the same first response on both targets', async ({ page }) => {
   await page.goto('/')
   const button = buttons(page)
@@ -201,6 +264,96 @@ test('replaying the oscillating drip at both speeds restores its flight and impa
     const impact = await capture()
     if (firstImpact) expect(countChangedPixels(firstImpact, impact)).toBeLessThan(10)
     firstImpact = impact
+  }
+})
+
+// Side view in Lab: sky above the horizon is a plain backdrop, so the bead's top
+// and side edges differ from the same row beyond it. The lower edge is the
+// brightest step down in the rim. Values are in rendered pixels.
+function beadSize(image: PNG) {
+  const at = (x: number, y: number) => image.data[(y * image.width + x) * 4 + 1]
+  let top = 0
+  for (let y = 200; y < 500; y++) if (Math.abs(at(640, y) - at(420, y)) > 20) { top = y; break }
+  let bottom = 0
+  let steepest = 0
+  for (let y = 420; y < 470; y++) {
+    if (at(640, y) - at(640, y + 1) > steepest) { steepest = at(640, y) - at(640, y + 1); bottom = y }
+  }
+  let left = 0
+  for (let x = 400; x < 640; x++) if (Math.abs(at(x, 360) - at(400, 360)) > 20) { left = x; break }
+  let right = 0
+  for (let x = 880; x > 640; x--) if (Math.abs(at(x, 360) - at(880, 360)) > 20) { right = x; break }
+  return { top, height: bottom - top, width: right - left }
+}
+
+test('the 0.35 m/s drip over both targets shows the same flatten and recovery at both speeds', async ({ page }) => {
+  await page.clock.install({ time: new Date(0) })
+  await page.goto('/')
+  const button = buttons(page)
+  await page.getByText('Inspector', { exact: true }).click()
+  await button('4.7 mm drip').click()
+  await page.getByLabel('Release speed (m/s)').fill('0.35')
+  await button('Apply release').click()
+  await page.getByLabel('Inspection view').selectOption('Tracking')
+  await page.getByText('Inspector', { exact: true }).click()
+  await button('Laboratory').click()
+  // Drag straight up about 95 pixels to look across the path.
+  await dragView(page, 0, -95)
+  const time = page.getByLabel('Scene time')
+  const capture = captureRegion(page, { x: 0, y: 0, width: 1280, height: 720 })
+  await page.clock.pauseAt(new Date(60_000))
+  type Size = ReturnType<typeof beadSize>
+  const runs: Record<string, Record<number, Size>> = {}
+  for (const surface of ['Stone', 'Puddle']) {
+    await button(surface).click()
+    for (const rate of [1, 16]) {
+      await page.getByRole('slider').press('Home')
+      await page.getByLabel('Playback speed').selectOption(String(rate))
+      await button('Play').click()
+      // The browser draws every 16 ms of its clock. At 1× that grid is 0, 16 and 32 ms of
+      // scene time, the nearest frames to 15 and 30 ms. At 1/16× the grid reaches them exactly.
+      await page.clock.fastForward(16)
+      const sizes: Record<number, Size> = {}
+      let previous = 0
+      for (const ms of rate === 1 ? [0, 16, 32] : [0, 10, 15, 20, 30]) {
+        await page.clock.fastForward((ms - previous) * rate)
+        previous = ms
+        await expect(time).toHaveText(`${ms}.000 ms`)
+        sizes[ms] = beadSize(await capture())
+        // The same paused instant renders the same silhouette again.
+        await page.getByRole('slider').focus()
+        expect(beadSize(await capture())).toEqual(sizes[ms])
+      }
+      await button('Pause').click()
+      runs[`${surface} ${rate}×`] = sizes
+    }
+  }
+  const reference = runs['Stone 16×']
+  for (const [name, sizes] of Object.entries(runs)) {
+    const slow = name.endsWith('16×')
+    const start = sizes[0]
+    const middle = sizes[slow ? 15 : 16]
+    const end = sizes[slow ? 30 : 32]
+    // Relative to the release, in rendered pixels at 1280 × 720.
+    expect(start.height, name).toBeGreaterThan(120)
+    expect(Math.abs(end.height / start.height - 1), name).toBeLessThan(0.02)
+    expect(Math.abs(end.width / start.width - 1), name).toBeLessThan(0.02)
+    expect(middle.height / start.height, name).toBeLessThan(0.96)
+    expect(middle.height / start.height, name).toBeGreaterThan(0.85)
+    expect(middle.width / start.width, name).toBeGreaterThan(1.03)
+    if (slow) {
+      for (const ms of [10, 20]) {
+        expect(middle.height, name).toBeLessThan(sizes[ms].height)
+        expect(middle.width, name).toBeGreaterThan(sizes[ms].width)
+        expect(sizes[ms].height, name).toBeLessThan(start.height)
+      }
+    }
+    // Both speeds and both targets share the same upper and side edges.
+    expect(Math.abs(start.top - reference[0].top), name).toBeLessThanOrEqual(1)
+    expect(Math.abs(middle.top - reference[15].top), name).toBeLessThanOrEqual(1)
+    expect(Math.abs(middle.width - reference[15].width), name).toBeLessThanOrEqual(1)
+    expect(Math.abs(end.top - reference[30].top), name).toBeLessThanOrEqual(1)
+    expect(Math.abs(end.width - reference[30].width), name).toBeLessThanOrEqual(1)
   }
 })
 
