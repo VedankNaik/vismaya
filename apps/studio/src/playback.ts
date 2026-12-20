@@ -86,6 +86,14 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     const measuredSize = size.valueAsNumber >= 4.3 && size.valueAsNumber <= 5.1
     document.querySelector('#validity')!.textContent = measuredSize && release.drag ? 'Approximated' : 'Experimental'
     document.querySelector('#range')!.textContent = measuredSize ? 'Within measured diameter range' : 'Experimental diameter'
+    // Timusk, Fig. 2: about 30 ms. Compare periods only for matching inputs.
+    const comparable = release.drag && release.diameter >= 0.0043 - 1e-9 && release.diameter <= 0.0051 + 1e-9 &&
+      release.initialSpeed >= 0.3 - 1e-9 && release.initialSpeed <= 0.4 + 1e-9 && Math.abs(release.elongation - 0.05) < 1e-9
+    // At rest with no stretch there is neither an incoming speed nor an oscillation to compare.
+    const unavailable = release.initialSpeed === 0 && release.elongation === 0
+    document.querySelector('#comparison-label')!.textContent = unavailable ? 'Faucet comparison unavailable' : 'Faucet comparison'
+    document.querySelector('#comparison')!.textContent = unavailable ? '—' : comparable ? 'Comparable inputs' : 'Outside comparison'
+    document.querySelector('#reference')!.textContent = comparable ? `${(release.period * 1000).toFixed(2)} vs ≈30 ms` : 'Unavailable'
     show(0)
     document.querySelector('details')!.scrollTop = 0
   }

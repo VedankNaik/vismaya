@@ -124,7 +124,12 @@ export function createScene() {
   const wetRadius = uniform(0)
   const reach = wetRadius.mul(pigment.oneMinus().add(0.5))
   const fromImpact = distance(positionWorld.xz, dropCenter.xz)
-  const wet = smoothstep(0, 0.0015, reach.sub(fromImpact))
+  // Carry the contact line at the cap's intersection with the plane,
+  // including the early frames when the broader response is occluded.
+  const contactRadius = uniform(0)
+  const contactWeight = uniform(0)
+  const rim = smoothstep(0, 0.0006, fromImpact.sub(contactRadius).abs()).oneMinus().mul(contactWeight)
+  const wet = smoothstep(0, 0.0015, reach.sub(fromImpact)).max(rim)
   const sample = mix(mineral, color(0x859399), lab.mul(0.88))
   stone.colorNode = sample.mul(edge.mul(0.7).add(0.3)).mul(shade).mul(mix(1, 0.23, wet))
 
@@ -132,10 +137,11 @@ export function createScene() {
   // A traveling crest with weaker trailing waves tilts the reflected view of the sky.
   const rippleRadius = uniform(0)
   const rippleStrength = uniform(0)
+  const rippleWidth = uniform(0.004)
   const radial = positionWorld.xz.sub(dropCenter.xz).div(fromImpact.max(0.004))
   const behind = rippleRadius.sub(fromImpact)
-  const envelope = smoothstep(-0.004, 0, behind).mul(smoothstep(0, 0.023, behind).oneMinus())
-  const slope = behind.mul(2 * Math.PI / 0.012).cos().mul(envelope).mul(rippleStrength)
+  const envelope = smoothstep(rippleWidth.negate(), 0, behind).mul(smoothstep(0, 0.023, behind).oneMinus())
+  const slope = behind.mul(2 * Math.PI / 0.012).cos().mul(envelope).mul(rippleStrength).sub(rim.mul(0.12))
   const tilt = radial.mul(slope)
   const normal = vec3(tilt.x, 1, tilt.y).normalize()
   const ray = positionWorld.sub(cameraPosition).normalize()
@@ -198,7 +204,8 @@ export function createScene() {
   dropMaterial.colorNode = mix(reflectedLight, transmittedLight, fresnel.oneMinus().mul(escape)).add(glint)
   scene.add(drop)
 
-  function placeDrop(surface: Surface, time: number, { sample, contact }: Release) {
+  function placeDrop(surface: Surface, time: number, release: Release) {
+    const { sample, contact } = release
     const onStone = surface === 'Stone'
     targetHeight.value = landing[surface].y
     const { horizontal, vertical, gap, speed } = sample(time)
@@ -206,18 +213,34 @@ export function createScene() {
     const age = Math.max(0, time - contact)
     const soaking = onStone && time >= contact
     const progress = soaking ? Math.min(1, age / absorptionTime) : 0
-    // Subtract from the end time so the last tick cannot leave a coplanar sliver.
-    const remaining = contact + compressionTime - time
-    const thickness = time >= contact ? Math.max(0, remaining / compressionTime) : 1
+    const original = release.diameter === prototypeRelease.diameter && !release.drag &&
+      !release.elongation && !release.initialSpeed && release.height === prototypeRelease.height
+    // Keep the crown moving at the incident speed, then ease its descent.
+    // The opaque surface clips the ellipsoid into a cap. The cut grows
+    // from the lower pole to its equator over one radius transit time.
+    const decay = original ? 0 : Math.max(0, speed / (2 * vertical) - 1 / compressionTime)
+    const remaining = Math.max(0, contact + compressionTime - time)
+    const thickness = age > 0 ? remaining / compressionTime * Math.exp(-decay * age) : 1
+    const radius = original ? horizontal : horizontal * (1 + 0.5 * (1 - thickness))
+    const cut = original ? 0 : Math.min(1, age * speed / vertical)
+    const axis = 2 * vertical * thickness / (2 - cut)
+    contactRadius.value = radius * Math.sqrt(cut * (2 - cut))
+    contactWeight.value = Math.min(1, 2 * cut) * thickness
     beadScaleY.value = thickness
-    drop.visible = thickness > 0
-    drop.scale.set(horizontal, vertical * thickness, horizontal)
+    drop.visible = thickness > 1e-6
+    drop.scale.set(radius, axis, radius)
     drop.position.copy(landing[surface])
-    drop.position.y += gap + drop.scale.y
+    drop.position.y += gap + axis * (1 - cut)
     dropCenter.value.copy(drop.position)
-    rippleRadius.value = 0.0055 + age * 0.24
+    // Preserve the original reference shot. For prescribed drips, grow
+    // the prototype footprint over two diameter transit times. This
+    // is a visual transition, not a prediction of spreading or recoil.
+    const transit = Math.min(1, age * speed / (2 * release.diameter))
+    const onset = original ? 1 : transit * (2 - transit)
+    rippleRadius.value = 0.0055 * onset + age * 0.24
+    rippleWidth.value = Math.max(1e-6, 0.004 * onset)
     rippleStrength.value = !onStone && time >= contact ? -0.105 / (1 + age * 3) : 0
-    wetRadius.value = soaking ? 0.009 + 0.004 * Math.sqrt(progress) : 0
+    wetRadius.value = soaking ? (0.009 + 0.004 * Math.sqrt(progress)) * onset : 0
     return { gap, speed, width: 2 * horizontal, height: 2 * vertical,
       volume: 4 * Math.PI * horizontal ** 2 * vertical / 3 }
   }
