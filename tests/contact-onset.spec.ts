@@ -33,6 +33,22 @@ for (const surface of ['Stone', 'Puddle']) {
     await button('Step forward').click()
     await expect(page.getByLabel('Scene time')).toHaveText('118.911 ms')
     expect(changedOutsideDrop(await capture())).toBeLessThan(10)
+    // One millisecond later the upper silhouette must have descended
+    // appreciably while the outer surface remains undisturbed.
+    const crown = async () => PNG.sync.read(await page.screenshot({
+      clip: { x: 614, y: 324, width: 52, height: 20 },
+    }))
+    const incoming = await crown()
+    await page.getByLabel('Step size').selectOption('1000')
+    await button('Step forward').click()
+    const compressed = await crown()
+    let changes = 0
+    for (let i = 1; i < incoming.data.length; i += 4) {
+      if (Math.abs(incoming.data[i] - compressed.data[i]) > 25) changes++
+    }
+    expect(changes).toBeGreaterThan(400)
+    expect(changedOutsideDrop(await capture())).toBeLessThan(10)
+    await button('Jump to contact').click()
     await page.getByLabel('Step size').selectOption('10000')
     await button('Step forward').click()
     expect(changedOutsideDrop(await capture())).toBeGreaterThan(40)

@@ -208,26 +208,28 @@ export function createScene() {
     const age = Math.max(0, time - contact)
     const soaking = onStone && time >= contact
     const progress = soaking ? Math.min(1, age / absorptionTime) : 0
-    // Subtract from the end time so the last tick cannot leave a coplanar sliver.
-    const remaining = contact + compressionTime - time
-    const thickness = time >= contact ? Math.max(0, remaining / compressionTime) : 1
+    const original = release.diameter === prototypeRelease.diameter && !release.drag &&
+      !release.elongation && !release.initialSpeed && release.height === prototypeRelease.height
+    // The lower pole stays on the plane. Let the crown enter compression
+    // at the incoming speed, then ease its descent as the lens widens.
+    const decay = original ? 0 : Math.max(0, speed / (2 * vertical) - 1 / compressionTime)
+    const remaining = Math.max(0, contact + compressionTime - time)
+    const thickness = age > 0 ? remaining / compressionTime * Math.exp(-decay * age) : 1
+    const radius = original ? horizontal : horizontal * (1 + 0.5 * (1 - thickness))
     beadScaleY.value = thickness
-    drop.visible = thickness > 0
-    drop.scale.set(horizontal, vertical * thickness, horizontal)
+    drop.visible = thickness > 1e-6
+    drop.scale.set(radius, vertical * thickness, radius)
     drop.position.copy(landing[surface])
     drop.position.y += gap + drop.scale.y
     dropCenter.value.copy(drop.position)
     // Preserve the original reference shot. For prescribed drips, grow
     // the prototype footprint over two diameter transit times. This
     // is a visual transition, not a prediction of spreading or recoil.
-    const original = release.diameter === prototypeRelease.diameter && !release.drag &&
-      !release.elongation && !release.initialSpeed && release.height === prototypeRelease.height
-    const onset = original ? 1 :
-      Math.sqrt(Math.min(1, age * speed / (2 * release.diameter)))
+    const onset = original ? 1 : MathUtils.smoothstep(age * speed, 0, 2 * release.diameter)
     rippleRadius.value = 0.0055 * onset + age * 0.24
     rippleWidth.value = Math.max(1e-6, 0.004 * onset)
     rippleStrength.value = !onStone && time >= contact ? -0.105 / (1 + age * 3) : 0
-    wetRadius.value = soaking ? 0.009 * onset + 0.004 * Math.sqrt(progress) : 0
+    wetRadius.value = soaking ? (0.009 + 0.004 * Math.sqrt(progress)) * onset : 0
     return { gap, speed, width: 2 * horizontal, height: 2 * vertical,
       volume: 4 * Math.PI * horizontal ** 2 * vertical / 3 }
   }
