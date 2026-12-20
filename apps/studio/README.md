@@ -99,6 +99,10 @@ The largest contact difference is 0.7 µs, from the Studio rounding up to the ne
 
 *Performance before the contact change.* Chromium 160 on WebGL 2 at 1280 × 720 reported 186.7 ms per frame about 4.75 s after Play. This was a single headless, muted sample with the Inspector open, Puddle in Lab Tracking at 1/100×. It misses the 33.3 ms target. The WebGL 2 fallback limitation stays open. Use stepping on slower graphics.
 
+*Performance with the contact rim at `9c8388c`.* On Windows with Intel Iris Xe, use the same setup with a 4.7 mm drip at 0.35 m/s. At 4.75 s after Play, Chrome 159 WebGPU reported 16.7 ms and Chromium 160 WebGL 2 reported 220.0 ms. Sampling at about 11.6, 12.1 and 12.6 s to bracket impact gave 16.7, 17.2 and 16.7 ms on WebGPU and 206.7, 206.7 and 206.6 ms on WebGL 2. These are displayed frame intervals under concurrent test load. They do not isolate shader cost. The fallback still misses 33.3 ms. Keep slow playback and stepping available and leave fallback performance open.
+
+*Visual replay.* Use [the capture recipe](../../tests/visual/13.json) twice from a fresh page. First run the listed controls on Stone. For the second pass prepend `comparisonControls` to choose Puddle. With sound off in each view, center nine frames on `eventUs` (118.911 ms). Advance playback by 16 ms of browser time between frames at 1× and 1/16×. This covers ±64 ms and ±4 ms of scene time. In Surface-level, also seek nine paused frames at `detailStepUs` intervals from −1 to +1 ms. The mark starts at zero area and grows after contact. At both speeds the center frame alone cannot establish continuity. For a separate reflection check, pause Tracking at 0, 15 and 30 ms and orbit the camera.
+
 Image captures stay local and are not committed. The recipe `tests/visual/13.json` records the stone contact at 118.911 ms in Tracking and Surface-level for the separate visual review. No milestone or creator sign-off is implied.
 
 #### First visible surface response

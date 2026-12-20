@@ -1,6 +1,8 @@
 {
-  "event": "0.35 m/s oscillating drip at first contact with the stone",
+  "event": "0.35 m/s oscillating drip at first contact",
   "eventUs": 118911,
+  "comparisonControls": [{ "click": "Puddle" }],
+  "detailStepUs": 250,
   "views": ["Tracking", "Surface-level"],
   "controls": [
     { "click": "Inspector" },
