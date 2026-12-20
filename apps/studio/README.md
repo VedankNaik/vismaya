@@ -78,6 +78,10 @@ Flight predictions outside 4.3–5.1 mm or with drag disabled are **Experimental
 
 Each release builds at most 2,500 midpoint steps of 0.1 ms. The first crossing uses at most seven refinements within a step. Playback samples the stored trajectory directly. A 1 mm drop from rest over 200 mm reached contact at 210.136 ms within the 250 ms budget. The inspector bounds inputs before applying a release. No asynchronous jobs to cancel. One 96 × 64 sphere shares the existing sky and stone maps. No additional render pass or simulation history across runs.
 
+**Review follow-up at `e011019`.** The 0.35 m/s stone release replayed at 1× and 1/16×. Both showed 4.594 mm height, 54.36 µL and 0.5455 m/s at 20 ms. At 119 ms both showed +0.089 ms since contact and 1.5019 m/s incoming speed. Tracking restored the same impact image within the browser comparison tolerance. The inspector now marks experimental flight conditions.
+
+The prototype lens now fades during compression. Compare the 4.7 mm preset from rest over the puddle in Lab at Surface-level from +14 to +25 ms in 1 ms steps. At +16 ms the bright white disc gave way to a muted reflection. The fade is a visual approximation. The flight and first contact remain fully opaque in the render pass, with transmission computed in the shader. Repeating the timing check gave 16.7 ms on WebGPU and 210.0 ms on WebGL 2.
+
 ### Laboratory comparison on 19 December 2026
 
 Local [issue #12](https://github.com/VedankNaik/vismaya/issues/12) review at `bc22a6b` on Windows with Intel Iris Xe, seed 1, still air and the 110.3625 mm preset gap.
