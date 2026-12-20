@@ -83,8 +83,9 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     document.querySelector('#period')!.textContent = release.elongation ? `${(release.period * 1000).toFixed(2)} ms` : '—'
     document.querySelector('#volume')!.textContent = `${(release.volume * 1e9).toFixed(2)} µL`
     document.querySelector('#mass')!.textContent = `${(release.mass * 1e6).toFixed(2)} mg`
-    document.querySelector('#range')!.textContent = size.valueAsNumber >= 4.3 && size.valueAsNumber <= 5.1
-      ? 'Within measured diameter range' : 'Experimental diameter'
+    const measuredSize = size.valueAsNumber >= 4.3 && size.valueAsNumber <= 5.1
+    document.querySelector('#validity')!.textContent = measuredSize && release.drag ? 'Approximated' : 'Experimental'
+    document.querySelector('#range')!.textContent = measuredSize ? 'Within measured diameter range' : 'Experimental diameter'
     show(0)
     document.querySelector('details')!.scrollTop = 0
   }

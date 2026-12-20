@@ -5,6 +5,9 @@ const viscosity = 0.001
 const gravity = 9.81
 const airDensity = 1.204
 const airViscosity = 1.81e-5
+const stepUs = 100
+const flightLimitUs = 250_000
+const step = stepUs / 1e6
 
 // Schiller–Naumann drag on the equivalent sphere, still air, downward speed.
 function dragAcceleration(speed: number, diameter: number) {
@@ -31,7 +34,6 @@ export function prescribedRelease(diameter: number, height: number,
 
   // Integrate once at 0.1 ms with midpoint acceleration. Partial steps use
   // the same parabola for contact, scrubbing and playback at any speed.
-  const step = 0.0001
   const path: { distance: number, speed: number, acceleration: number }[] = []
   const initialRadius = shape(0).vertical
   function flight(t: number) {
@@ -41,22 +43,25 @@ export function prescribedRelease(diameter: number, height: number,
     const distance = start.distance + dt * (start.speed + dt * start.acceleration / 2)
     const axes = shape(t)
     const gap = height - distance + (initialRadius - axes.vertical)
-    return { ...axes, gap, speed: start.speed + dt * start.acceleration }
+    return { ...axes, distance, gap, speed: start.speed + dt * start.acceleration }
+  }
+
+  function accelerationAt(speed: number) {
+    return gravity - (drag ? dragAcceleration(speed, diameter) : 0)
   }
 
   function firstContact() {
-    let speed = initialSpeed
-    let distance = 0
-    for (let i = 0; i < 2500; i++) {
-      const midSpeed = speed + step / 2 * (gravity - (drag ? dragAcceleration(speed, diameter) : 0))
-      const acceleration = gravity - (drag ? dragAcceleration(midSpeed, diameter) : 0)
-      path.push({ speed, distance, acceleration })
-      distance += step * (speed + step * acceleration / 2)
-      speed += step * acceleration
+    let state = { speed: initialSpeed, distance: 0 }
+    for (let end = stepUs; end <= flightLimitUs; end += stepUs) {
+      const { speed, distance } = state
+      const midSpeed = speed + step / 2 * accelerationAt(speed)
+      path.push({ speed, distance, acceleration: accelerationAt(midSpeed) })
+      const next = flight(end / 1e6)
+      state = next
       // Ignore sub-picometre roundoff at an exact clock boundary.
-      if (height - distance + (initialRadius - shape((i + 1) * step).vertical) > 1e-12) continue
-      let low = i * 100
-      let high = low + 100
+      if (next.gap > 1e-12) continue
+      let low = end - stepUs
+      let high = end
       while (high - low > 1) {
         const mid = Math.floor((low + high) / 2)
         if (flight(mid / 1e6).gap > 1e-12) low = mid
@@ -64,7 +69,7 @@ export function prescribedRelease(diameter: number, height: number,
       }
       return high / 1e6
     }
-    throw new RangeError('No contact within the 250 ms flight limit.')
+    throw new RangeError(`No contact within the ${flightLimitUs / 1000} ms flight limit.`)
   }
 
   const contact = firstContact()
@@ -72,7 +77,8 @@ export function prescribedRelease(diameter: number, height: number,
     if (time < contact) return flight(time)
     return { ...flight(contact), gap: 0 }
   }
-  return { diameter, height, volume, mass: volume * density, elongation, initialSpeed, drag, period, contact, sample }
+  return { diameter, height, volume, mass: volume * density, elongation, initialSpeed, initialRadius,
+    drag, period, contact, sample }
 }
 
 export const prototypeRelease = prescribedRelease(0.008, 0.1103625, { elongation: 0, drag: false })

@@ -48,7 +48,7 @@ export function createScene() {
       // Fixed fields of view for comparing different diameters at the same scale.
       const target = landing[surface].clone()
       if (preset === 'Profile') {
-        target.y += (release.height + release.diameter * (1 + release.elongation)) / 2
+        target.y += release.height / 2 + release.initialRadius
         camera.position.set(0, 0, 0.23 * stretch)
       } else if (preset === 'Top-down') {
         camera.position.set(0, 0.26, 0)
@@ -69,8 +69,7 @@ export function createScene() {
 
   // Fit the entire path, independent of the current instant. The studio supplies
   // the clear fractions of the upper and lower halves of the viewport.
-  function fitFall(surface: Surface, above: number, below: number, { diameter, height, elongation }: Release) {
-    const radius = diameter / 2 * (1 + elongation)
+  function fitFall(surface: Surface, above: number, below: number, { initialRadius: radius, height }: Release) {
     const release = landing[surface].clone()
     release.y += height + radius
     camera.worldToLocal(release)
@@ -157,7 +156,10 @@ export function createScene() {
   const reflectance = ray.dot(normal).sub(ray.y).mul(1.8).add(0.72).clamp()
   puddle.colorNode = mix(color(0x143336).mul(grain).mul(shade), sky(reflected), reflectance)
   scene.add(new Mesh(ground, stone), new Mesh(new PlaneGeometry(8, 8).rotateX(-Math.PI / 2), puddle))
-  const dropMaterial = new MeshBasicNodeMaterial()
+  const dropMaterial = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
+  // Retire the prototype lens as it flattens. Otherwise the whole disc
+  // catches the lab panel at grazing incidence just before it disappears.
+  dropMaterial.opacityNode = smoothstep(0, 1, beadScaleY)
   const drop = new Mesh(new SphereGeometry(1, 96, 64), dropMaterial)
 
   // Project downward rays onto a local flat target. Blur the transition at

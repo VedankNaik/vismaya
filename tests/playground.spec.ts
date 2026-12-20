@@ -10,6 +10,12 @@ function captureRegion(page: Page, clip: { x: number, y: number, width: number, 
   return async () => PNG.sync.read(await page.screenshot({ clip }))
 }
 
+// Just below the bead in Overview. A shadow alone cannot brighten the sky.
+const stoneStrip = { x: 400, y: 499, width: 128, height: 6 }
+const puddleStrip = { x: 715, y: 509, width: 200, height: 48 }
+const darkens = (delta: number) => delta < -35
+const brightens = (delta: number) => delta > 12
+
 function countChangedPixels(before: PNG, after: PNG, {
   left = 0, right = before.width, matches = (delta: number) => Math.abs(delta) > 20,
 } = {}) {
@@ -101,9 +107,11 @@ test('the prescribed drip alternates long and flat while retaining its supplied 
   await page.goto('/')
   await page.getByText('Inspector', { exact: true }).click()
   const flight = page.getByLabel('Flight measurements')
+  await expect(flight).toContainText('Flight modelExperimental')
   for (const surface of ['Stone', 'Puddle']) {
     await buttons(page)(surface).click()
     await buttons(page)('4.7 mm drip').click()
+    await expect(flight).toContainText('Flight modelApproximated')
     await expect(flight).toContainText('Mode period29.63 ms')
     await expect(flight).toContainText('Width4.587 mm')
     await expect(flight).toContainText('Height4.935 mm')
@@ -145,10 +153,8 @@ test('the moving lower pole sets the same first response on both targets', async
     await expect(flight).toContainText('Height4.910 mm')
     await expect(flight).toContainText('Airborne volume54.36 µL')
     const stone = surface === 'Stone'
-    const capture = captureRegion(page, stone
-      ? { x: 400, y: 499, width: 128, height: 6 }
-      : { x: 715, y: 509, width: 200, height: 48 })
-    await revisitContact(page, capture, await capture(), delta => stone ? delta < -35 : delta > 12, 40)
+    const capture = captureRegion(page, stone ? stoneStrip : puddleStrip)
+    await revisitContact(page, capture, await capture(), stone ? darkens : brightens, 40)
     await page.getByLabel('Step size').selectOption('50')
     await button('Step backward').click()
     await expect(inspector).toContainText('Gap0.074 mm')
@@ -160,6 +166,42 @@ test('the moving lower pole sets the same first response on both targets', async
   await button('Jump to contact').click()
   await expect(time).toHaveText('150.396 ms')
   await expect(flight).toContainText('Height4.700 mm')
+})
+
+test('replaying the oscillating drip at both speeds restores its flight and impact', async ({ page }) => {
+  await page.clock.install({ time: new Date(0) })
+  await page.goto('/')
+  const button = buttons(page)
+  await page.getByText('Inspector', { exact: true }).click()
+  await button('4.7 mm drip').click()
+  await page.getByLabel('Release speed (m/s)').fill('0.35')
+  await button('Apply release').click()
+  await page.getByLabel('Inspection view').selectOption('Tracking')
+  const capture = captureRegion(page, { x: 520, y: 240, width: 240, height: 240 })
+  const time = page.getByLabel('Scene time')
+  const flight = page.getByLabel('Flight measurements')
+  const inspector = page.getByLabel('Drop measurements')
+  await page.clock.pauseAt(new Date(60_000))
+  let firstImpact: PNG | undefined
+  for (const rate of [1, 16]) {
+    await page.getByRole('slider').press('End')
+    await page.getByLabel('Playback speed').selectOption(String(rate))
+    await button('Replay').click()
+    await page.clock.fastForward(16)
+    await page.clock.fastForward(20 * rate)
+    await expect(time).toHaveText('20.000 ms')
+    await expect(flight).toContainText('Mode period29.63 ms')
+    await expect(flight).toContainText('Height4.594 mm')
+    await expect(flight).toContainText('Airborne volume54.36 µL')
+    await expect(inspector).toContainText('Speed0.5455 m/s')
+    await page.clock.fastForward(99 * rate)
+    await expect(time).toHaveText('119.000 ms')
+    await expect(page.getByLabel('Time from contact')).toHaveText('+0.089 ms')
+    await expect(inspector).toContainText('Impact speed1.5019 m/s')
+    const impact = await capture()
+    if (firstImpact) expect(countChangedPixels(firstImpact, impact)).toBeLessThan(10)
+    firstImpact = impact
+  }
 })
 
 test('inspection views revisit the same drip and restore frozen contact after orbit', async ({ page }) => {
@@ -396,8 +438,7 @@ test('the stone darkens under the falling drop on the first contact frame', asyn
   await page.goto('/')
   const button = buttons(page)
   await button('Stone').click()
-  // A narrow strip of ground just below the ball in the 1280 × 720 comparison view.
-  const capture = captureRegion(page, { x: 400, y: 499, width: 128, height: 6 })
+  const capture = captureRegion(page, stoneStrip)
   const dry = await capture()
   const slider = page.getByRole('slider')
   await button('Jump to contact').click()
@@ -407,11 +448,11 @@ test('the stone darkens under the falling drop on the first contact frame', asyn
   await button('Step forward').click()
   await expect(page.getByLabel('Drop state')).toHaveText('Stone contact')
   const impact = await capture()
-  const darkened = (shot: PNG) => countChangedPixels(dry, shot, { matches: delta => delta < -35 })
+  const darkened = (shot: PNG) => countChangedPixels(dry, shot, { matches: darkens })
   expect(darkened(before)).toBeLessThan(5)
   expect(darkened(impact)).toBeGreaterThan(200)
   expect(Math.abs(landingPoint(dry, impact).x - dry.width / 2)).toBeLessThan(5)
-  await revisitContact(page, capture, impact, delta => delta < -35, 200)
+  await revisitContact(page, capture, impact, darkens, 200)
   // At 25 ms the bead should have vanished from the wet center.
   const center = captureRegion(page, { x: 451, y: 495, width: 26, height: 8 })
   await slider.press('ArrowRight')
@@ -465,8 +506,7 @@ test('the reflected sky first bends directly under the drop at puddle contact', 
   await page.goto('/')
   const button = buttons(page)
   await button('Puddle').click()
-  // Just below the bead in the comparison view. A shadow alone cannot brighten the sky.
-  const capture = captureRegion(page, { x: 715, y: 509, width: 200, height: 48 })
+  const capture = captureRegion(page, puddleStrip)
   const calm = await capture()
   const slider = page.getByRole('slider')
   await button('Jump to contact').click()
@@ -475,11 +515,11 @@ test('the reflected sky first bends directly under the drop at puddle contact', 
   await button('Step forward').click()
   await expect(page.getByLabel('Scene time', { exact: true })).toHaveText('150.000 ms')
   const impact = await capture()
-  expect(countChangedPixels(calm, impact, { matches: delta => delta > 12 })).toBeGreaterThan(40)
+  expect(countChangedPixels(calm, impact, { matches: brightens })).toBeGreaterThan(40)
   expect(Math.abs(landingPoint(calm, impact).x - calm.width / 2)).toBeLessThan(6)
   expect(countChangedPixels(calm, impact, { right: 65 }) +
     countChangedPixels(calm, impact, { left: 135 })).toBeLessThan(5)
-  await revisitContact(page, capture, impact, delta => delta > 12, 40)
+  await revisitContact(page, capture, impact, brightens, 40)
   for (let i = 0; i < 5; i++) await slider.press('ArrowRight')
   const spreading = await capture()
   expect(countChangedPixels(calm, spreading, { right: 65 })).toBeGreaterThan(40)
