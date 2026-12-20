@@ -149,8 +149,8 @@ test('the faucet comparison follows the applied release, apart from the flight m
   await expect(page.getByText('Faucet comparison', { exact: true })).toHaveCount(0)
   await expect(unavailable).toBeVisible()
   await button('4.7 mm drip').click()
-  // The 4.7 mm preset starts at rest, so it is not the faucet release.
-  await expect(unavailable).toBeVisible()
+  // The 4.7 mm preset starts at rest with 5% stretch, so it is outside the faucet release.
+  await expect(status(false)).toBeVisible()
   await expect(flight).toContainText('Flight modelApproximated')
   await apply({ 'Release speed (m/s)': '0.35' })
   await expect(status(true)).toBeVisible()
@@ -180,6 +180,9 @@ test('the faucet comparison follows the applied release, apart from the flight m
   await apply({ 'Diameter (mm)': '4.7', 'Release speed (m/s)': '0.35', 'Elongation (%)': '5' }, false)
   await expect(status(false)).toBeVisible()
   await expect(flight).toContainText('Flight modelExperimental')
+  // Rest with 5% stretch is outside. Rest with no stretch has nothing to compare.
+  await apply({ 'Release speed (m/s)': '0', 'Elongation (%)': '5' })
+  await expect(status(false)).toBeVisible()
   // Rest with no elongation has nothing to compare.
   await apply({ 'Release speed (m/s)': '0', 'Elongation (%)': '0' })
   await expect(unavailable).toBeVisible()
@@ -191,7 +194,7 @@ test('the faucet comparison follows the applied release, apart from the flight m
   await expect(unavailable).toBeVisible()
   await apply({ 'Diameter (mm)': '4.7', 'Release speed (m/s)': '0.35', 'Elongation (%)': '5' })
   await button('4.7 mm drip').click()
-  await expect(unavailable).toBeVisible()
+  await expect(status(false)).toBeVisible()
   await apply({ 'Release speed (m/s)': '0.35' })
   await expect(status(true)).toBeVisible()
   await button('Reset').click()
