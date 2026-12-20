@@ -1,0 +1,12 @@
+{
+  "event": "0.35 m/s oscillating drip at first contact with the stone",
+  "eventUs": 118911,
+  "views": ["Tracking", "Surface-level"],
+  "controls": [
+    { "click": "Inspector" },
+    { "click": "4.7 mm drip" },
+    { "fill": "Release speed (m/s)", "value": "0.35" },
+    { "click": "Apply release" },
+    { "click": "Inspector" }
+  ]
+}
