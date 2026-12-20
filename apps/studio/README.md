@@ -53,6 +53,31 @@ For a repeatable comparison, choose **Puddle** in both bars and step forward 13 
 
 Run `pnpm exec playwright install --only-shell chromium` once for browser checks. Use `pnpm test` to exercise the controls and the failure screen, `pnpm typecheck` to check TypeScript and `pnpm build` to build the studio.
 
+### Experiment B · prescribed flight, 20 December 2026
+
+[Issue #13](https://github.com/VedankNaik/vismaya/issues/13) at `107ffb0`, seed 1, interactive preview. Use [Follow the oscillation](#follow-the-oscillation) for the 4.7 mm case. Keep the 110.3625 mm initial gap, 5% elongation and drag enabled. Compare both targets from release to contact. The puddle is 3 mm deep at the landing.
+
+**Functional.** Playwright found the same period, changing axes and volume over both targets. At 0.35 m/s both showed a 0.074 mm gap one 0.05 ms step before contact. At 118.911 ms the gap closed, the stone darkened or the water reflection bent, and stepping back and forward restored the same view. Orbit changed the interior of the paused drop. Restoring Tracking restored the image. From rest the moving pole touched at 150.414 ms versus 150.396 ms with zero elongation. The 8 mm original still reaches 1.4715 m/s at 150.000 ms.
+
+**Physical model.** Use fresh water near 20 °C, density 998 kg/m³, surface tension 0.0728 N/m and viscosity 0.001 Pa·s as in the [research note](../../research/monsoon/single-drop.md#flight-from-a-drip). For equivalent radius R, the [quadrupole equations (2–3)](https://thales.mit.edu/bush/wp-content/uploads/2022/09/Timusk_Applied_Optics_48_1212.pdf#page=2) give decay β = 5μ/(ρR²) and damped angular frequency ω = √(8σ/(ρR³) − β²). Start at maximum elongation with zero deformation speed. For vertical scale s, the horizontal scales are 1/√s. This assumes a small axisymmetric disturbance with no higher modes, aerodynamic deformation or breakup.
+
+Gravity is 9.81 m/s². For still air at 1.204 kg/m³ and 0.0000181 Pa·s, apply [Schiller–Naumann sphere drag](https://publications.lib.chalmers.se/records/fulltext/238797/238797.pdf#page=25) to the equivalent diameter D. Downward acceleration is g − 3ρ_air C_d v²/(4ρD), with zero drag at rest. Use C_d = 24(1 + 0.15 Re^0.687)/Re through Re = 1000 and 0.44 above. Ignore buoyancy and changing projected area. This is a short fall in still air. Incoming rain, neck separation, wind and terminal speed remain untested.
+
+| Quantity | Observation and uncertainty | Assessment |
+| --- | --- | --- |
+| Airborne volume | At 0, 15 and 30 ms the ellipsoid held 54.36 µL against 54.36 µL supplied (πD³/6). Height went from 4.935 to 4.468 to 4.928 mm. | 0% displayed imbalance, rounding below 0.02% of supply, target ≤1%. Analytical conservation through contact only. |
+| Frequency | 29.63 ms or 33.75 Hz against about 30 ms or 33.33 Hz in Fig. 2. The 10 ms strobe and 4.7 ± 0.4 mm sizing limit precision. Timusk estimates ±4 ms for the calculated period. | Nominal difference 1.25%, target ≤5%. **Approximated**. The 5% extension uses the observed 10% peak-to-peak excursion. The 0.35 m/s release lies in the reported 0.3–0.4 m/s range. Exact speed, neck history and flash geometry are unmatched. |
+| Impact speed | 1.5019 m/s with the faucet estimate, 1.4617 m/s from rest, displayed to 0.0001 m/s. A separate 1 µs Runge–Kutta calculation agreed to the displayed precision for these equations. | **Approximated**. No matched independent velocity measurement. Physical error against the ≤2% target is unknown. |
+| Contact synchronization | Zero observed scene-time offset between geometric contact and first response, bracketed to 0.05 ms. First crossing rounded up to a microsecond, then the lower pole placed on the target. | Within the ≤0.5 ms internal target. Absolute physical contact time is **Approximated**. No independent landing trace. |
+
+The remaining diameter range outside 4.3–5.1 mm is **Experimental**. No release height is validated. The original no-drag shot is a continuity reference.
+
+**Visual.** Local Chrome WebGPU captures at 1× and 1/16× on mute, plus matched steps in daylight and Lab. From the side the shape passed through round, flattened and lengthened again without an obvious snap. In Tracking the highlight moved with the upper edge. The inverted canopy shifted during orbit. At −1, 0 and +1 ms, Surface-level showed the closing gap more clearly than Macro. The first mark was abrupt and the puddle ring faint in Lab. Normal-speed captures skipped much of the cycle. The fine rim showed aliasing and the canopy stretched at oblique angles. The shader traces entry and exit with index 1.333 and approximates Fresnel reflection. It uses a flat ground projection, simplified shoreline and reflected light near total internal reflection. It omits internal bounces and the bright caustic in Fig. 2. The prototype compression can show a bright disc late in collapse. It still removes the bead without tracking transfer. Creator review remains open.
+
+**Performance.** Windows, Intel Iris Xe, 1280 × 720, headless, muted, Inspector open, Puddle in Lab Tracking at 1/100×. Sample the displayed interval about 4.75 s after Play. Chrome 159 WebGPU measured 16.7 ms before (`3d0c7a6`) and 16.7 ms after. Chromium 160 WebGL 2 measured 183.3 ms before and 173.3 ms after. These single samples show the fallback missing the 33.3 ms target. No adaptive quality changes.
+
+Each release builds at most 2,500 midpoint steps of 0.1 ms. The first crossing uses at most seven refinements within a step. Playback samples the stored trajectory directly. A 1 mm drop from rest over 200 mm reached contact at 210.136 ms within the 250 ms budget. The inspector bounds inputs before applying a release. No asynchronous jobs to cancel. One 96 × 64 sphere shares the existing sky and stone maps. No additional render pass or simulation history across runs.
+
 ### Laboratory comparison on 19 December 2026
 
 Local [issue #12](https://github.com/VedankNaik/vismaya/issues/12) review at `bc22a6b` on Windows with Intel Iris Xe, seed 1, still air and the 110.3625 mm preset gap.
