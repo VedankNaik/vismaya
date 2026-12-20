@@ -2,9 +2,11 @@ import {
   MathUtils, Vector3, DirectionalLight, HemisphereLight, Mesh, MeshStandardNodeMaterial,
   PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, MeshBasicNodeMaterial,
 } from 'three/webgpu'
-import { color, mix, positionWorld, smoothstep, normalView, normalWorldGeometry, vec3, cameraPosition,
-  vec2, texture, uniform, distance, reflect } from 'three/tsl'
+import { color, mix, positionWorld, smoothstep, positionGeometry, normalWorldGeometry, vec3, cameraPosition,
+  vec2, texture, uniform, distance, reflect, refract } from 'three/tsl'
 import { reflectedSky, stoneTextures } from './daylight'
+import { prototypeRelease, type Release } from './flight'
+export { prototypeRelease, prescribedRelease } from './flight'
 
 export type Surface = 'Stone' | 'Puddle'
 export type CameraPreset = 'Overview' | Surface | 'Macro' | 'Profile' | 'Top-down' | 'Surface-level' | 'Tracking'
@@ -13,18 +15,6 @@ const rippleTime = 0.25
 const compressionTime = 0.025
 const seed = 1
 const stoneHeight = 0.003
-const gravity = 9.81
-const density = 998
-
-// SI units. Quantize the contact cue once to the studio clock's resolution.
-export function prescribedRelease(diameter: number, height: number) {
-  const volume = Math.PI * diameter ** 3 / 6
-  const contact = Math.round(Math.sqrt(2 * height / gravity) * 1e6) / 1e6
-  return { diameter, height, volume, mass: volume * density, contact }
-}
-
-export const prototypeRelease = prescribedRelease(0.008, 0.1103625)
-type Release = ReturnType<typeof prescribedRelease>
 
 export function duration(surface: Surface, release: Release) {
   return release.contact + (surface === 'Stone' ? absorptionTime : rippleTime)
@@ -58,7 +48,7 @@ export function createScene() {
       // Fixed fields of view for comparing different diameters at the same scale.
       const target = landing[surface].clone()
       if (preset === 'Profile') {
-        target.y += (release.height + release.diameter) / 2
+        target.y += (release.height + release.diameter * (1 + release.elongation)) / 2
         camera.position.set(0, 0, 0.23 * stretch)
       } else if (preset === 'Top-down') {
         camera.position.set(0, 0.26, 0)
@@ -79,8 +69,8 @@ export function createScene() {
 
   // Fit the entire path, independent of the current instant. The studio supplies
   // the clear fractions of the upper and lower halves of the viewport.
-  function fitFall(surface: Surface, above: number, below: number, { diameter, height }: Release) {
-    const radius = diameter / 2
+  function fitFall(surface: Surface, above: number, below: number, { diameter, height, elongation }: Release) {
+    const radius = diameter / 2 * (1 + elongation)
     const release = landing[surface].clone()
     release.y += height + radius
     camera.worldToLocal(release)
@@ -159,30 +149,58 @@ export function createScene() {
   // A plain backdrop and a broad strip light isolate the silhouette in the lab.
   const backdrop = color(0x344952)
   scene.backgroundNode = mix(texture(skyMap, skyUV(normalWorldGeometry)).rgb, backdrop, lab)
-  const panel = mix(backdrop, color(0xe5f5fa), smoothstep(0.1, 0.8, reflected.y))
-  const reflection = mix(texture(skyMap, skyUV(reflected)).rgb, panel, lab)
+  function sky(direction: typeof reflected) {
+    const panel = mix(backdrop, color(0xe5f5fa), smoothstep(0.1, 0.8, direction.y))
+    return mix(texture(skyMap, skyUV(direction)).rgb, panel, lab)
+  }
   // The face tilted away from the viewer reflects more sky at grazing incidence.
   const reflectance = ray.dot(normal).sub(ray.y).mul(1.8).add(0.72).clamp()
-  puddle.colorNode = mix(color(0x143336).mul(grain).mul(shade), reflection, reflectance)
+  puddle.colorNode = mix(color(0x143336).mul(grain).mul(shade), sky(reflected), reflectance)
   scene.add(new Mesh(ground, stone), new Mesh(new PlaneGeometry(8, 8).rotateX(-Math.PI / 2), puddle))
   const dropMaterial = new MeshBasicNodeMaterial()
-  // Approximate the inverted view through a spherical lens and a bright sky rim.
-  const lens = normalView.xy.mul(vec2(0.45, -0.9)).add(vec2(0.5, 0.12))
-  const strip = mix(color(0x193845), color(0xd6f2fc), smoothstep(-0.25, 0.15, normalView.y).oneMinus())
-  const refracted = mix(texture(skyMap, lens).rgb.mul(1.3), strip, lab)
-  const rim = smoothstep(0.12, 0.4, normalView.z)
-  const highlight = normalView.dot(vec3(-0.45, 0.61, 0.65))
-  const glint = smoothstep(0.89, 1, highlight).pow(5)
-  dropMaterial.colorNode = mix(color(0xe1fcff), refracted, rim).add(glint)
-  const drop = new Mesh(new SphereGeometry(1, 48, 32), dropMaterial)
+  const drop = new Mesh(new SphereGeometry(1, 96, 64), dropMaterial)
+
+  // Project downward rays onto a local flat target. Blur the transition at
+  // the horizon where an infinite plane would amplify tiny changes in angle.
+  const targetHeight = uniform(0)
+  function surroundings(origin: typeof positionWorld, direction: typeof reflected) {
+    const travel = origin.y.sub(targetHeight).div(direction.y.negate().max(0.05))
+    const hit = origin.xz.add(direction.xz.mul(travel))
+    const rock = texture(maps.grain, hit.mul(2.4).add(0.5)).r
+    const floor = mix(color(0x887963).mul(rock), color(0x76858a), lab)
+    const water = sky(reflect(direction, vec3(0, 1, 0))).mul(0.72)
+    const groundLight = mix(floor, water, smoothstep(-0.01, 0.01, hit.x))
+    return mix(groundLight, sky(direction), smoothstep(-0.05, 0.05, direction.y))
+  }
+
+  // Trace the chord in unit sphere coordinates. Transform both surface
+  // normals by the inverse axes so refraction follows the moving ellipsoid.
+  const axes = uniform(drop.scale)
+  const entry = positionGeometry.normalize()
+  const outward = entry.div(axes).normalize()
+  const ior = 1.333
+  const inside = refract(ray, outward, 1 / ior)
+  const chord = inside.div(axes).normalize()
+  const exit = entry.sub(chord.mul(entry.dot(chord).mul(2)))
+  const inward = exit.div(axes).normalize().negate()
+  const transmitted = refract(inside, inward, ior)
+  const mirror = reflect(ray, outward)
+  const reflectedLight = surroundings(positionWorld, mirror)
+  const transmittedLight = surroundings(dropCenter.add(exit.mul(axes)), transmitted)
+  const fresnel = ray.dot(outward).add(1).clamp().pow(5).mul(0.98).add(0.02)
+  // Fade to the reflected environment near total internal reflection.
+  const escape = smoothstep(0.66, 0.69, inside.dot(inward).negate())
+  const sunlight = smoothstep(0.965, 1, mirror.dot(vec3(sun.position.clone().normalize()))).pow(3)
+  const softbox = smoothstep(0.94, 1, mirror.dot(vec3(-0.45, 0.6, 0.66).normalize()))
+  const glint = mix(sunlight, softbox, lab)
+  dropMaterial.colorNode = mix(reflectedLight, transmittedLight, fresnel.oneMinus().mul(escape)).add(glint)
   scene.add(drop)
 
-  function placeDrop(surface: Surface, time: number, { diameter, height, contact }: Release) {
+  function placeDrop(surface: Surface, time: number, { sample, contact }: Release) {
     const onStone = surface === 'Stone'
-    const radius = diameter / 2
-    beadRadius.value = radius
-    // Free fall from rest. End exactly when the bottom of the drop touches.
-    const gap = time >= contact ? 0 : height - 0.5 * gravity * time ** 2
+    targetHeight.value = landing[surface].y
+    const { horizontal, vertical, gap, speed } = sample(time)
+    beadRadius.value = horizontal
     const age = Math.max(0, time - contact)
     const soaking = onStone && time >= contact
     const progress = soaking ? Math.min(1, age / absorptionTime) : 0
@@ -191,14 +209,15 @@ export function createScene() {
     const thickness = time >= contact ? Math.max(0, remaining / compressionTime) : 1
     beadScaleY.value = thickness
     drop.visible = thickness > 0
-    drop.scale.set(radius, radius * thickness, radius)
+    drop.scale.set(horizontal, vertical * thickness, horizontal)
     drop.position.copy(landing[surface])
-    drop.position.y += gap + radius * thickness
+    drop.position.y += gap + drop.scale.y
     dropCenter.value.copy(drop.position)
     rippleRadius.value = 0.0055 + age * 0.24
     rippleStrength.value = !onStone && time >= contact ? -0.105 / (1 + age * 3) : 0
     wetRadius.value = soaking ? 0.009 + 0.004 * Math.sqrt(progress) : 0
-    return { gap, speed: gravity * Math.min(time, contact) }
+    return { gap, speed, width: 2 * horizontal, height: 2 * vertical,
+      volume: 4 * Math.PI * horizontal ** 2 * vertical / 3 }
   }
   return { scene, camera, frame, fitFall, landing, dropCenter: drop.position, placeDrop, setLaboratory }
 }

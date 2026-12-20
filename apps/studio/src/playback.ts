@@ -21,9 +21,15 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   const gap = document.querySelector('#gap')!
   const velocity = document.querySelector('#velocity')!
   const velocityLabel = document.querySelector('#velocity-label')!
+  const width = document.querySelector('#width')!
+  const length = document.querySelector('#length')!
+  const airborne = document.querySelector('#airborne')!
   const target = document.querySelector('#surface')!
   const size = document.querySelector<HTMLInputElement>('#size')!
   const height = document.querySelector<HTMLInputElement>('#height')!
+  const initialSpeed = document.querySelector<HTMLInputElement>('#initial-speed')!
+  const elongation = document.querySelector<HTMLInputElement>('#elongation')!
+  const drag = document.querySelector<HTMLInputElement>('#drag')!
   let release = prototypeRelease
   let contactUs = 0
   let surface: Surface = 'Stone'
@@ -46,6 +52,9 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     gap.textContent = `${(drop.gap * 1000).toFixed(3)} mm`
     velocityLabel.textContent = timeUs >= contactUs ? 'Impact speed' : 'Speed'
     velocity.textContent = `${drop.speed.toFixed(4)} m/s`
+    width.textContent = timeUs > contactUs ? '—' : `${(drop.width * 1000).toFixed(3)} mm`
+    length.textContent = timeUs > contactUs ? '—' : `${(drop.height * 1000).toFixed(3)} mm`
+    airborne.textContent = timeUs > contactUs ? '—' : `${(drop.volume * 1e9).toFixed(2)} µL`
     target.textContent = surface
     button('stone').setAttribute('aria-pressed', String(onStone))
     button('puddle').setAttribute('aria-pressed', String(!onStone))
@@ -67,18 +76,25 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     contactUs = Math.round(release.contact * perSecond)
     size.value = (release.diameter * 1000).toFixed(1)
     height.value = String(Number((release.height * 1000).toFixed(4)))
+    initialSpeed.valueAsNumber = release.initialSpeed
+    elongation.value = (release.elongation * 100).toFixed(1)
+    drag.checked = release.drag
     diameter.textContent = `${size.value} mm`
+    document.querySelector('#period')!.textContent = release.elongation ? `${(release.period * 1000).toFixed(2)} ms` : '—'
     document.querySelector('#volume')!.textContent = `${(release.volume * 1e9).toFixed(2)} µL`
     document.querySelector('#mass')!.textContent = `${(release.mass * 1e6).toFixed(2)} mg`
     document.querySelector('#range')!.textContent = size.valueAsNumber >= 4.3 && size.valueAsNumber <= 5.1
       ? 'Within measured diameter range' : 'Experimental diameter'
     show(0)
+    document.querySelector('details')!.scrollTop = 0
   }
   button('drip').onclick = () => setRelease(prescribedRelease(0.0047, prototypeRelease.height))
   button('prototype').onclick = () => setRelease(prototypeRelease)
   document.querySelector('form')!.onsubmit = event => {
     event.preventDefault()
-    setRelease(prescribedRelease(size.valueAsNumber / 1000, height.valueAsNumber / 1000))
+    setRelease(prescribedRelease(size.valueAsNumber / 1000, height.valueAsNumber / 1000, {
+      initialSpeed: initialSpeed.valueAsNumber, elongation: elongation.valueAsNumber / 100, drag: drag.checked,
+    }))
   }
   button('stone').onclick = () => { surface = 'Stone'; show(0) }
   button('puddle').onclick = () => { surface = 'Puddle'; show(0) }

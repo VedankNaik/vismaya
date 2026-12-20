@@ -24,6 +24,22 @@ function countChangedPixels(before: PNG, after: PNG, {
   return count
 }
 
+// In a fixed view with only the drop moving, include differences in hue.
+// Transparent water can carry the same luminance as its background.
+function silhouette(before: PNG, after: PNG) {
+  let left = before.width
+  let right = 0
+  let pixels = 0
+  for (let i = 0; i < before.data.length; i += 4) {
+    if ([0, 1, 2].every(k => Math.abs(before.data[i + k] - after.data[i + k]) < 15)) continue
+    const x = (i / 4) % before.width
+    left = Math.min(left, x)
+    right = Math.max(right, x)
+    pixels++
+  }
+  return { pixels, center: (left + right) / 2 }
+}
+
 test('opens the comparison view and reports the active renderer', async ({ page }) => {
   await page.goto('/')
   await expect(page.getByRole('img', { name: /stone and puddle/i })).toBeVisible()
@@ -44,7 +60,7 @@ test('each close-up magnifies the suspended drop and returns to the same instant
     const slider = page.getByRole('slider')
     for (let i = 0; i < 13; i++) await slider.press('ArrowRight')
     const overview = await capture()
-    const bead = countChangedPixels(initial, overview)
+    const bead = silhouette(initial, overview).pixels
     expect(bead).toBeGreaterThan(200)
     const close = button(surface + ' close-up')
     await expect(close).toBeVisible()
@@ -60,8 +76,9 @@ test('each close-up magnifies the suspended drop and returns to the same instant
     await expect(button(surface)).toHaveAttribute('aria-pressed', 'true')
     await slider.press('Home')
     const released = await capture()
-    expect(countChangedPixels(released, suspended)).toBeGreaterThan(2 * bead)
-    expect(Math.abs(landingPoint(released, suspended).x - suspended.width / 2)).toBeLessThan(5)
+    const closeUp = silhouette(released, suspended)
+    expect(closeUp.pixels).toBeGreaterThan(2 * bead)
+    expect(Math.abs(closeUp.center - suspended.width / 2)).toBeLessThan(5)
     await button('Overview').click()
   }
 })
@@ -80,6 +97,71 @@ async function inspectDripContact(page: Page) {
   await button('Jump to contact').click()
 }
 
+test('the prescribed drip alternates long and flat while retaining its supplied water', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Inspector', { exact: true }).click()
+  const flight = page.getByLabel('Flight measurements')
+  for (const surface of ['Stone', 'Puddle']) {
+    await buttons(page)(surface).click()
+    await buttons(page)('4.7 mm drip').click()
+    await expect(flight).toContainText('Mode period29.63 ms')
+    await expect(flight).toContainText('Width4.587 mm')
+    await expect(flight).toContainText('Height4.935 mm')
+    await expect(flight).toContainText('Airborne volume54.36 µL')
+    const slider = page.getByRole('slider')
+    await page.getByLabel('Step size').selectOption('10000')
+    await slider.press('ArrowRight')
+    await page.getByLabel('Step size').selectOption('1000')
+    for (let i = 0; i < 5; i++) await slider.press('ArrowRight')
+    await expect(flight).toContainText('Width4.820 mm')
+    await expect(flight).toContainText('Height4.468 mm')
+    await expect(flight).toContainText('Airborne volume54.36 µL')
+    await page.getByLabel('Step size').selectOption('10000')
+    await slider.press('Home')
+    for (let i = 0; i < 3; i++) await slider.press('ArrowRight')
+    await expect(flight).toContainText('Height4.928 mm')
+    await expect(flight).toContainText('Airborne volume54.36 µL')
+  }
+})
+
+test('the moving lower pole sets the same first response on both targets', async ({ page }) => {
+  await page.goto('/')
+  const button = buttons(page)
+  await page.getByText('Inspector', { exact: true }).click()
+  await button('4.7 mm drip').click()
+  const inspector = page.getByLabel('Drop measurements')
+  const flight = page.getByLabel('Flight measurements')
+  const time = page.getByLabel('Scene time')
+  await page.getByLabel('Release speed (m/s)').fill('0.35')
+  await button('Apply release').click()
+  // Independent 1 µs RK4 integration for the midrange faucet speed.
+  for (const surface of ['Stone', 'Puddle']) {
+    await button(surface).click()
+    await expect(inspector).toContainText('Speed0.3500 m/s')
+    await button('Jump to contact').click()
+    await expect(time).toHaveText('118.911 ms')
+    await expect(inspector).toContainText('Impact speed1.5019 m/s')
+    await expect(inspector).toContainText('Gap0.000 mm')
+    await expect(flight).toContainText('Height4.910 mm')
+    await expect(flight).toContainText('Airborne volume54.36 µL')
+    const stone = surface === 'Stone'
+    const capture = captureRegion(page, stone
+      ? { x: 400, y: 499, width: 128, height: 6 }
+      : { x: 715, y: 509, width: 200, height: 48 })
+    await revisitContact(page, capture, await capture(), delta => stone ? delta < -35 : delta > 12, 40)
+    await page.getByLabel('Step size').selectOption('50')
+    await button('Step backward').click()
+    await expect(inspector).toContainText('Gap0.074 mm')
+    await expect(page.getByLabel('Drop state')).toHaveText('Airborne')
+  }
+  await page.getByLabel('Release speed (m/s)').fill('0')
+  await page.getByLabel('Elongation (%)').fill('0')
+  await button('Apply release').click()
+  await button('Jump to contact').click()
+  await expect(time).toHaveText('150.396 ms')
+  await expect(flight).toContainText('Height4.700 mm')
+})
+
 test('inspection views revisit the same drip and restore frozen contact after orbit', async ({ page }) => {
   await page.goto('/')
   const button = buttons(page)
@@ -92,8 +174,8 @@ test('inspection views revisit the same drip and restore frozen contact after or
     await views.selectOption({ label })
     const current = await capture()
     expect(countChangedPixels(previous, current)).toBeGreaterThan(10000)
-    await expect(page.getByLabel('Scene time')).toHaveText('150.000 ms')
-    await expect(page.getByLabel('Drop measurements')).toContainText('Impact speed1.4715 m/s')
+    await expect(page.getByLabel('Scene time')).toHaveText('150.414 ms')
+    await expect(page.getByLabel('Drop measurements')).toContainText('Impact speed1.4617 m/s')
     previous = current
   }
   await dragView(page, 220, 45)
@@ -119,9 +201,16 @@ test('tracking holds the drip at a constant scale through flight, pause and repl
   const scene = captureRegion(page, { x: 390, y: 160, width: 500, height: 390 })
   const released = await center()
   const start = await scene()
+  // This crop stays inside the silhouette. A horizontal orbit changes the
+  // light paths through the paused drop while preserving its projected shape.
+  await dragView(page, 230, 0)
+  expect(countChangedPixels(released, await center())).toBeGreaterThan(300)
+  await expect(page.getByLabel('Scene time')).toHaveText('0.000 ms')
+  await views.selectOption('Tracking')
+  expect(countChangedPixels(released, await center())).toBeLessThan(10)
   await button('Jump to contact').click()
   await button('Step backward').click()
-  expect(countChangedPixels(released, await center())).toBeLessThan(20)
+  expect(countChangedPixels(released, await center())).toBeGreaterThan(300)
   expect(countChangedPixels(start, await scene())).toBeGreaterThan(1000)
   await button('Step forward').click()
   const impact = await scene()
@@ -155,7 +244,7 @@ test('laboratory lighting and the scale at the drop follow the view without chan
   expect(countChangedPixels(daylight, await capture())).toBeGreaterThan(20000)
   await views.selectOption({ label: 'Profile' })
   await expect(scale).toHaveText('20 mm')
-  await expect(page.getByLabel('Scene time')).toHaveText('150.000 ms')
+  await expect(page.getByLabel('Scene time')).toHaveText('150.414 ms')
   await expect(page.getByLabel('Drop measurements')).toContainText('Initial mass54.25 mg')
   await button('Laboratory').click()
   await views.selectOption({ label: 'Macro' })
@@ -213,7 +302,7 @@ test('tilting a close-up keeps the suspended release visible above its landing',
   const capture = captureRegion(page, { x: 550, y: 82, width: 180, height: 270 })
   const released = await capture()
   await page.getByRole('slider').press('End')
-  expect(countChangedPixels(released, await capture())).toBeGreaterThan(500)
+  expect(silhouette(released, await capture()).pixels).toBeGreaterThan(500)
 })
 
 test('free flight moves and looks independently during a long pause, then resumes from the drop', async ({ page }) => {
@@ -489,7 +578,7 @@ test('a prescribed release sets initial water quantities and the contact clock',
   await expect(inspector).toContainText('Initial mass54.25 mg')
   await button('Jump to contact').click()
   const time = page.getByLabel('Scene time')
-  await expect(time).toHaveText('150.000 ms')
+  await expect(time).toHaveText('150.414 ms')
   await page.getByLabel('Diameter (mm)').fill('5')
   await page.getByLabel('Release height (mm)').fill('49.05')
   await button('Apply release').click()
@@ -499,13 +588,14 @@ test('a prescribed release sets initial water quantities and the contact clock',
   await expect(inspector).toContainText('Initial volume65.45 µL')
   await button('Puddle').click()
   await button('Jump to contact').click()
-  await expect(time).toHaveText('100.000 ms')
-  await expect(inspector).toContainText('Impact speed0.9810 m/s')
+  await expect(time).toHaveText('100.152 ms')
+  await expect(inspector).toContainText('Impact speed0.9780 m/s')
+  await expect(page.getByLabel('Flight measurements')).toContainText('Mode period32.51 ms')
   await expect(inspector).toContainText('Gap0.000 mm')
   await button('Step backward').click()
   await expect(page.getByLabel('Drop state')).toHaveText('Airborne')
   await page.getByRole('slider').press('End')
-  await expect(time).toHaveText('350.000 ms')
+  await expect(time).toHaveText('350.152 ms')
   await button('Reset').click()
   await expect(inspector).toContainText('Equivalent diameter8.0 mm')
   await expect(page.getByLabel('Time from contact')).toHaveText('−150.000 ms')

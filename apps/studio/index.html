@@ -32,8 +32,14 @@
               <dt>Initial volume</dt><dd id="volume"></dd>
               <dt>Initial mass</dt><dd id="mass"></dd>
             </dl>
+            <dl aria-label="Flight measurements">
+              <dt>Mode period</dt><dd id="period"></dd>
+              <dt>Width</dt><dd id="width"></dd>
+              <dt>Height</dt><dd id="length"></dd>
+              <dt>Airborne volume</dt><dd id="airborne"></dd>
+            </dl>
             <form aria-label="Prescribed release">
-              <strong>Release from rest</strong>
+              <strong>Prescribed release</strong>
               <div class="switch">
                 <button type="button" id="drip">4.7 mm drip</button>
                 <button type="button" id="prototype">8 mm original</button>
@@ -44,11 +50,20 @@
               <label>Release height (mm)
                 <input id="height" type="number" min="10" max="200" step="0.0001" required>
               </label>
+              <label>Release speed (m/s)
+                <input id="initial-speed" type="number" min="0" max="0.4" step="0.01" required>
+              </label>
+              <label>Elongation (%)
+                <input id="elongation" type="number" min="0" max="5" step="0.1" required>
+              </label>
+              <label>Still-air drag
+                <input id="drag" type="checkbox">
+              </label>
               <button type="submit">Apply release</button>
               <p id="range"></p>
-              <p>Timusk measured 4.7 ± 0.4 mm drops from a faucet. Only the diameter is comparable. Try 1–8 mm across a 10–200 mm gap. No height is validated.</p>
-              <p>Approximated fall · fresh water at 998 kg/m³, spherical drop, gravity 9.81 m/s², still air without drag.</p>
-              <p>Compression timing, wet footprint and ripple stay fixed across releases. Detachment, rain at speed, deformation in flight and splash prediction are unsupported.</p>
+              <p>Timusk’s faucet · 4.7 ± 0.4 mm, about 0.3–0.4 m/s downward. Both presets start at rest. Try 1–8 mm across a 10–200 mm gap, 0–0.4 m/s and 0–5% initial stretch.</p>
+              <p>Approximated · fresh water at 998 kg/m³, 0.0728 N/m and 1 mPa·s. Gravity 9.81 m/s². Drag uses a sphere in still air. No height is validated.</p>
+              <p>Flight measurements end at contact. Compression, footprint and ripple remain fixed. No detachment, incoming rain or splash prediction.</p>
             </form>
           </details>
         </div>
