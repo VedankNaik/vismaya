@@ -32,7 +32,8 @@ for (const surface of ['Stone', 'Puddle']) {
     }
     await button('Step forward').click()
     await expect(page.getByLabel('Scene time')).toHaveText('118.911 ms')
-    expect(changedOutsideDrop(await capture())).toBeLessThan(10)
+    const atContact = await capture()
+    expect(changedOutsideDrop(atContact)).toBeLessThan(10)
     // One millisecond later the upper silhouette must have descended
     // appreciably while the outer surface remains undisturbed.
     const crown = async () => PNG.sync.read(await page.screenshot({
@@ -47,7 +48,20 @@ for (const surface of ['Stone', 'Puddle']) {
       if (Math.abs(incoming.data[i] - compressed.data[i]) > 25) changes++
     }
     expect(changes).toBeGreaterThan(400)
-    expect(changedOutsideDrop(await capture())).toBeLessThan(10)
+    const first = await capture()
+    expect(changedOutsideDrop(first)).toBeLessThan(10)
+    // Just below the cap in the same crop, the first contact line must
+    // already be visible before the broad footprint reaches the sides.
+    let edge = 0
+    // The foreground edge projects onto row 76 on stone and the next
+    // row on water, which sits 3 mm below the stone.
+    for (let y = 76; y < 79; y++) {
+      for (let x = 210; x < 302; x++) {
+        const green = (y * first.width + x) * 4 + 1
+        if (Math.abs(first.data[green] - atContact.data[green]) > 12) edge++
+      }
+    }
+    expect(edge).toBeGreaterThan(20)
     for (let step = 0; step < 3; step++) await button('Step forward').click()
     expect(changedOutsideDrop(await capture())).toBeGreaterThan(40)
     await button('Jump to contact').click()

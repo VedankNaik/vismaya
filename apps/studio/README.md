@@ -88,6 +88,8 @@ With the 4.7 mm drip at 0.35 m/s, compare Stone and Puddle from Surface-level. S
 
 For prescribed drips the starting footprint eases out to the prototype scale over two diameter transit times (about 6.26 ms in this example). The surface clips the lens into a widening cap. Its top initially descends at the impact speed and slows as the cap fades. The 25 ms cutoff and airborne calculation are unchanged. The first contact response is **Approximated**. It does not conserve transferred liquid or predict spreading, recoil or cavity formation. The original 8 mm reference settings retain their previous immediate response for comparison.
 
+A narrow contact line follows the circle where the cap intersects the plane. It darkens the stone or tilts the puddle reflection until the wider response is visible. Its 0.6 mm edge softness is a rendering choice. The widening factor uses the first-order change of the horizontal radius of a volume-preserving ellipsoid near its initial shape. That approximation breaks down as the cap collapses.
+
 ### Laboratory comparison on 19 December 2026
 
 Local [issue #12](https://github.com/VedankNaik/vismaya/issues/12) review at `bc22a6b` on Windows with Intel Iris Xe, seed 1, still air and the 110.3625 mm preset gap.

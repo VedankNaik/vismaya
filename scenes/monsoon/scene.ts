@@ -124,7 +124,12 @@ export function createScene() {
   const wetRadius = uniform(0)
   const reach = wetRadius.mul(pigment.oneMinus().add(0.5))
   const fromImpact = distance(positionWorld.xz, dropCenter.xz)
-  const wet = smoothstep(0, 0.0015, reach.sub(fromImpact))
+  // Carry the contact line at the cap's intersection with the plane,
+  // including the early frames when the broader response is occluded.
+  const contactRadius = uniform(0)
+  const contactWeight = uniform(0)
+  const rim = smoothstep(0, 0.0006, fromImpact.sub(contactRadius).abs()).oneMinus().mul(contactWeight)
+  const wet = smoothstep(0, 0.0015, reach.sub(fromImpact)).max(rim)
   const sample = mix(mineral, color(0x859399), lab.mul(0.88))
   stone.colorNode = sample.mul(edge.mul(0.7).add(0.3)).mul(shade).mul(mix(1, 0.23, wet))
 
@@ -136,7 +141,7 @@ export function createScene() {
   const radial = positionWorld.xz.sub(dropCenter.xz).div(fromImpact.max(0.004))
   const behind = rippleRadius.sub(fromImpact)
   const envelope = smoothstep(rippleWidth.negate(), 0, behind).mul(smoothstep(0, 0.023, behind).oneMinus())
-  const slope = behind.mul(2 * Math.PI / 0.012).cos().mul(envelope).mul(rippleStrength)
+  const slope = behind.mul(2 * Math.PI / 0.012).cos().mul(envelope).mul(rippleStrength).sub(rim.mul(0.12))
   const tilt = radial.mul(slope)
   const normal = vec3(tilt.x, 1, tilt.y).normalize()
   const ray = positionWorld.sub(cameraPosition).normalize()
@@ -219,6 +224,8 @@ export function createScene() {
     const radius = original ? horizontal : horizontal * (1 + 0.5 * (1 - thickness))
     const cut = original ? 0 : Math.min(1, age * speed / vertical)
     const axis = 2 * vertical * thickness / (2 - cut)
+    contactRadius.value = radius * Math.sqrt(cut * (2 - cut))
+    contactWeight.value = Math.min(1, 2 * cut) * thickness
     beadScaleY.value = thickness
     drop.visible = thickness > 1e-6
     drop.scale.set(radius, axis, radius)
