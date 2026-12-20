@@ -13,10 +13,11 @@ async function start() {
   const monsoon = createScene()
   let dirty = true
   const controls = setupCamera(canvas, monsoon, () => { dirty = true })
-  const advance = setupPlayback((surface, time) => {
-    controls.setSurface(surface)
+  const advance = setupPlayback((surface, time, release) => {
+    const measurements = monsoon.placeDrop(surface, time, release)
+    controls.updateForSample(surface, release)
     dirty = true
-    return monsoon.placeDrop(surface, time)
+    return measurements
   })
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
@@ -42,6 +43,7 @@ async function start() {
       return
     }
     renderer.render(monsoon.scene, monsoon.camera)
+    controls.updateScale()
     dirty = false
     if (warmup > 0) {
       warmup--

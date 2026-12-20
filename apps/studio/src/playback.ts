@@ -1,8 +1,7 @@
-import { contact, duration, type createScene, type Surface } from '@vismaya/monsoon'
+import { prescribedRelease, prototypeRelease, duration, type createScene, type Surface } from '@vismaya/monsoon'
 
 // Integer microseconds keep even the smallest step reversible across contact.
 const perSecond = 1_000_000
-const contactUs = Math.round(contact * perSecond)
 function milliseconds(us: number) {
   return `${(us / 1000).toFixed(3)} ms`
 }
@@ -13,7 +12,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   const step = button('step')
   const back = button('back')
   const interval = document.querySelector<HTMLSelectElement>('#interval')!
-  const slider = document.querySelector('input')!
+  const slider = document.querySelector<HTMLInputElement>('input[type="range"]')!
   const state = document.querySelector('[aria-label="Drop state"]')!
   const clock = document.querySelector('output')!
   const relative = document.querySelector<HTMLOutputElement>('#contact output')!
@@ -23,6 +22,10 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   const velocity = document.querySelector('#velocity')!
   const velocityLabel = document.querySelector('#velocity-label')!
   const target = document.querySelector('#surface')!
+  const size = document.querySelector<HTMLInputElement>('#size')!
+  const height = document.querySelector<HTMLInputElement>('#height')!
+  let release = prototypeRelease
+  let contactUs = 0
   let surface: Surface = 'Stone'
   let timeUs = 0
   let playing = false
@@ -34,13 +37,12 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   }
 
   function show(us: number, run = false) {
-    const end = Math.round(duration(surface) * perSecond)
+    const end = Math.round(duration(surface, release) * perSecond)
     timeUs = Math.max(0, Math.min(us, end))
     playing = run && timeUs < end
     if (!playing) start = undefined
     const onStone = surface === 'Stone'
-    const drop = placeDrop(surface, timeUs / perSecond)
-    diameter.textContent = `${(drop.diameter * 1000).toFixed(1)} mm`
+    const drop = placeDrop(surface, timeUs / perSecond, release)
     gap.textContent = `${(drop.gap * 1000).toFixed(3)} mm`
     velocityLabel.textContent = timeUs >= contactUs ? 'Impact speed' : 'Speed'
     velocity.textContent = `${drop.speed.toFixed(4)} m/s`
@@ -60,6 +62,24 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     back.disabled = timeUs === 0
   }
 
+  function setRelease(next: typeof release) {
+    release = next
+    contactUs = Math.round(release.contact * perSecond)
+    size.value = (release.diameter * 1000).toFixed(1)
+    height.value = String(Number((release.height * 1000).toFixed(4)))
+    diameter.textContent = `${size.value} mm`
+    document.querySelector('#volume')!.textContent = `${(release.volume * 1e9).toFixed(2)} µL`
+    document.querySelector('#mass')!.textContent = `${(release.mass * 1e6).toFixed(2)} mg`
+    document.querySelector('#range')!.textContent = size.valueAsNumber >= 4.3 && size.valueAsNumber <= 5.1
+      ? 'Within measured diameter range' : 'Experimental diameter'
+    show(0)
+  }
+  button('drip').onclick = () => setRelease(prescribedRelease(0.0047, prototypeRelease.height))
+  button('prototype').onclick = () => setRelease(prototypeRelease)
+  document.querySelector('form')!.onsubmit = event => {
+    event.preventDefault()
+    setRelease(prescribedRelease(size.valueAsNumber / 1000, height.valueAsNumber / 1000))
+  }
   button('stone').onclick = () => { surface = 'Stone'; show(0) }
   button('puddle').onclick = () => { surface = 'Puddle'; show(0) }
   speed.onchange = () => {
@@ -72,7 +92,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     speed.selectedIndex = 0
     interval.selectedIndex = 0
     surface = 'Stone'
-    show(0)
+    setRelease(prototypeRelease)
   }
   slider.oninput = () => show(slider.valueAsNumber)
   slider.onkeydown = event => {
@@ -85,7 +105,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   back.onclick = () => show(timeUs - Number(interval.value))
   step.onclick = () => show(timeUs + Number(interval.value))
   play.onclick = () => show(step.disabled ? 0 : timeUs, !playing)
-  show(0)
+  setRelease(prototypeRelease)
   document.querySelector('section')!.hidden = false
   document.querySelector('details')!.hidden = false
 
