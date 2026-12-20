@@ -55,7 +55,9 @@ Local [issue #12](https://github.com/VedankNaik/vismaya/issues/12) review at `bc
 
 **Physical.** Initial water was 54.36 µL and 54.25 mg for the 4.7 mm drip, or 268.08 µL and 267.55 mg for the experimental 8 mm case. Both reached 1.4715 m/s at 150.000 ms. Contact is rounded to the nearest microsecond (at most 0.0005 ms rounding error). The gravity-only fall remains **Approximated**. No independent speed or contact measurement establishes physical error. Compression removes the visible bead without tracking transferred water.
 
-**Visual.** In Chrome WebGPU, select Lab and compare Macro and Surface-level at 149, 150 and 151 ms with a 1 ms step. Local stills showed the airborne gap most clearly from the side. At contact the stone patch appeared abruptly. The water ring was faint against the plain reflection. The lower edge stayed on the target during the first millisecond of compression. Creator review remains open.
+**Visual.** In Chrome WebGPU, select Lab and compare Macro and Surface-level at 149, 150 and 151 ms with a 1 ms step. Local stills showed the airborne gap most clearly from the side. At contact the stone patch appeared abruptly. The water ring was faint against the plain reflection. The lower edge stayed on the target during the first millisecond of compression.
+
+**Creator review, 20 December 2026.** At `d2a992f`, the creator confirmed that the Phase 01A controls and views provide enough visibility to inspect future water physics. Fluid realism, physical accuracy and performance limitations remain open for [the single-drop review](https://github.com/VedankNaik/vismaya/issues/21).
 
 **Performance.** Headless Playwright, muted puddle playback at 1/100× with Inspector open, 1280 × 720 drawing buffer. Read the studio's frame interval about 4.75 seconds after pressing Play. These are individual samples. Use stepping on the slower fallback.
 
