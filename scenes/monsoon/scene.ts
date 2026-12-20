@@ -210,22 +210,26 @@ export function createScene() {
     const progress = soaking ? Math.min(1, age / absorptionTime) : 0
     const original = release.diameter === prototypeRelease.diameter && !release.drag &&
       !release.elongation && !release.initialSpeed && release.height === prototypeRelease.height
-    // The lower pole stays on the plane. Let the crown enter compression
-    // at the incoming speed, then ease its descent as the lens widens.
+    // Keep the crown moving at the incident speed, then ease its descent.
+    // The opaque surface clips the ellipsoid into a cap. The cut grows
+    // from the lower pole to its equator over one radius transit time.
     const decay = original ? 0 : Math.max(0, speed / (2 * vertical) - 1 / compressionTime)
     const remaining = Math.max(0, contact + compressionTime - time)
     const thickness = age > 0 ? remaining / compressionTime * Math.exp(-decay * age) : 1
     const radius = original ? horizontal : horizontal * (1 + 0.5 * (1 - thickness))
+    const cut = original ? 0 : Math.min(1, age * speed / vertical)
+    const axis = 2 * vertical * thickness / (2 - cut)
     beadScaleY.value = thickness
     drop.visible = thickness > 1e-6
-    drop.scale.set(radius, vertical * thickness, radius)
+    drop.scale.set(radius, axis, radius)
     drop.position.copy(landing[surface])
-    drop.position.y += gap + drop.scale.y
+    drop.position.y += gap + axis * (1 - cut)
     dropCenter.value.copy(drop.position)
     // Preserve the original reference shot. For prescribed drips, grow
     // the prototype footprint over two diameter transit times. This
     // is a visual transition, not a prediction of spreading or recoil.
-    const onset = original ? 1 : MathUtils.smoothstep(age * speed, 0, 2 * release.diameter)
+    const transit = Math.min(1, age * speed / (2 * release.diameter))
+    const onset = original ? 1 : transit * (2 - transit)
     rippleRadius.value = 0.0055 * onset + age * 0.24
     rippleWidth.value = Math.max(1e-6, 0.004 * onset)
     rippleStrength.value = !onStone && time >= contact ? -0.105 / (1 + age * 3) : 0

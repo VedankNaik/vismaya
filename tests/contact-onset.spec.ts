@@ -48,6 +48,8 @@ for (const surface of ['Stone', 'Puddle']) {
     }
     expect(changes).toBeGreaterThan(400)
     expect(changedOutsideDrop(await capture())).toBeLessThan(10)
+    for (let step = 0; step < 3; step++) await button('Step forward').click()
+    expect(changedOutsideDrop(await capture())).toBeGreaterThan(40)
     await button('Jump to contact').click()
     await page.getByLabel('Step size').selectOption('10000')
     await button('Step forward').click()

@@ -86,7 +86,7 @@ The prototype lens now fades during compression. Compare the 4.7 mm preset from 
 
 With the 4.7 mm drip at 0.35 m/s, compare Stone and Puddle from Surface-level. Step from 118.861 ms to 118.911 ms, then forward 1, 4 and 10 ms from contact. The response starts at the landing point with zero area. The inspector switches to contact on the same sample. The earlier prototype immediately showed a 9 mm wet radius or a 5.5 mm ripple crest.
 
-For prescribed drips the starting footprint eases out to the prototype scale over two diameter transit times (about 6.26 ms in this example). The lens flattens from the top at the incoming speed, widens and fades while the lower pole stays at the surface. The 25 ms cutoff and airborne calculation are unchanged. These visual approximations do not conserve transferred liquid or predict spreading, recoil or cavity formation. The original 8 mm reference settings retain their previous immediate response for comparison.
+For prescribed drips the starting footprint eases out to the prototype scale over two diameter transit times (about 6.26 ms in this example). The surface clips the lens into a widening cap. Its top initially descends at the impact speed and slows as the cap fades. The 25 ms cutoff and airborne calculation are unchanged. The first contact response is **Approximated**. It does not conserve transferred liquid or predict spreading, recoil or cavity formation. The original 8 mm reference settings retain their previous immediate response for comparison.
 
 ### Laboratory comparison on 19 December 2026
 
