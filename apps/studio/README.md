@@ -6,9 +6,18 @@ Follow [one falling drop](https://github.com/VedankNaik/vismaya/issues/2) and wa
 
 From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen-lockfile` once. Then run `pnpm dev` to open the studio in your default browser. Keep the Vite terminal running during review.
 
+## Watch a pendant drop form
+
+1. Open **Inspector**, choose **Dispenser** or **Terracotta tile** and set **Supply rate** to 50 µL/s. **Start feed** prepares one empty source above the selected target and pauses at zero. Choose **Source macro** and **Lab**, then press **Play**.
+2. **Detach** pauses at separation. Select 1 ms steps and go back one step to see the narrow neck. Compare with 10 ms earlier, then jump back to separation and step forward 10 ms to see the residue. Toggle Lab for daylight and orbit the edge. Choose **Tracking** to follow the drop or **Macro** to inspect contact.
+3. Compare **Release interval** (empty source to first separation), **Equivalent diameter** and **Release volume** at 25 and 100 µL/s. Each new feed replaces the previous run. Inputs accept whole µL/s from 10 through 100. Invalid edits leave the active experiment alone.
+4. Check **Supplied** against **On source** + **Airborne volume** + **Delivered**. All attached water stays on the source until pinch-off. The separated volume transfers to the target at contact. **Cancel feed** pauses at the last applied prescribed release. **Reset** returns to the original preset.
+
+See the [Experiment A measurements, assumptions and photographic comparison](../../research/monsoon/formation.md) for [issue #14](https://github.com/VedankNaik/vismaya/issues/14).
+
 ## Repeat a fall
 
-1. Choose **Stone** or **Puddle** in the bottom playback bar. Either choice returns the drop to its release above that surface.
+1. Choose **Stone** or **Puddle** in the bottom playback bar. Either choice restarts the selected experiment above that surface.
 2. Open **Inspector**. Both presets start from rest with a 110.3625 mm gap between the lowest point and the target. **4.7 mm drip** starts 5% taller than its equivalent sphere, with still-air drag. **8 mm original** preserves the spherical gravity-only comparison. Edit diameter (1–8 mm), gap (10–200 mm), downward speed (0–0.4 m/s), initial elongation (0–5%) and drag, then press **Apply release**. This pauses at release. Changing surfaces keeps the applied conditions.
 3. Choose **Speed** (1×, 1/4×, 1/16×, 1/100×, 1/500× or 1/1000×). **Play** starts or resumes the fall. Pause at any point. Playback holds 100 ms after contact on stone and 250 ms after contact on water. **Replay** repeats the selected fall.
 4. The clock beside the slider shows elapsed scene time. **Contact** shows the signed time from first contact. Press it to pause at contact (150.414 ms for the drip, 150.000 ms for the original). Select **Step** (10, 1, 0.5, 0.1 or 0.05 ms) independently of speed. Step backward once at 0.05 ms to see dry stone or still water. Step forward twice to compare contact and the next instant. The slider arrow keys use the same interval. Drag to seek or use Home and End to reach either endpoint.
@@ -31,6 +40,7 @@ Choose a view in **Inspect…** above the scene. The inspection views follow the
 | View | What to compare |
 | --- | --- |
 | Macro | Magnified contact at a fixed angle. Step backward 1 ms, then through contact and compression. |
+| Source macro | Magnified source and residue. For a prescribed fall this frames the release. |
 | Profile | The entire path from the side. Compare the vertical gap and landing time. |
 | Top-down | The footprint or ripple around the landing point. |
 | Surface-level | The lower edge approaching the target. Like Macro, this frames the landing, so a high release starts outside the view. |

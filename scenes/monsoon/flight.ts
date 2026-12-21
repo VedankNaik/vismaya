@@ -1,8 +1,8 @@
 // SI units, fresh water at room temperature.
-const density = 998
-const tension = 0.0728
+export const density = 998
+export const tension = 0.0728
 const viscosity = 0.001
-const gravity = 9.81
+export const gravity = 9.81
 const airDensity = 1.204
 const airViscosity = 1.81e-5
 const stepUs = 100
@@ -82,4 +82,3 @@ export function prescribedRelease(diameter: number, height: number,
 }
 
 export const prototypeRelease = prescribedRelease(0.008, 0.1103625, { elongation: 0, drag: false })
-export type Release = ReturnType<typeof prescribedRelease>

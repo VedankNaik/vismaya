@@ -1,9 +1,13 @@
-import { prescribedRelease, prototypeRelease, duration, type createScene, type Surface } from '@vismaya/monsoon'
+import { pendantRelease, prescribedRelease, prototypeRelease, duration, type createScene, type Surface, type Release, type Source } from '@vismaya/monsoon'
 
 // Integer microseconds keep even the smallest step reversible across contact.
 const perSecond = 1_000_000
 function milliseconds(us: number) {
   return `${(us / 1000).toFixed(3)} ms`
+}
+
+function microlitres(volume: number) {
+  return `${(volume * 1e9).toFixed(2)} µL`
 }
 
 export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDrop']) {
@@ -30,7 +34,11 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   const initialSpeed = document.querySelector<HTMLInputElement>('#initial-speed')!
   const elongation = document.querySelector<HTMLInputElement>('#elongation')!
   const drag = document.querySelector<HTMLInputElement>('#drag')!
-  let release = prototypeRelease
+  const source = document.querySelector<HTMLSelectElement>('#source')!
+  const rate = document.querySelector<HTMLInputElement>('#rate')!
+  const formationMeasurements = document.querySelector<HTMLElement>('[aria-label="Formation measurements"]')!
+  let release: Release = prototypeRelease
+  let prescribed = prototypeRelease
   let contactUs = 0
   let surface: Surface = 'Stone'
   let timeUs = 0
@@ -54,13 +62,24 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     velocity.textContent = `${drop.speed.toFixed(4)} m/s`
     width.textContent = timeUs > contactUs ? '—' : `${(drop.width * 1000).toFixed(3)} mm`
     length.textContent = timeUs > contactUs ? '—' : `${(drop.height * 1000).toFixed(3)} mm`
-    airborne.textContent = timeUs > contactUs ? '—' : `${(drop.volume * 1e9).toFixed(2)} µL`
+    const { formation } = release
+    if (formation) {
+      const { pendant } = drop
+      document.querySelector('#neck')!.textContent = pendant && timeUs / perSecond >= formation.onset
+        ? `${(pendant.neck * 2000).toFixed(3)} mm` : '—'
+      document.querySelector('#supplied')!.textContent = microlitres(pendant?.supplied ?? formation.end.supplied)
+      document.querySelector('#retained')!.textContent = microlitres(pendant?.supplied ?? formation.end.bridge)
+      document.querySelector('#delivered')!.textContent = microlitres(timeUs >= contactUs ? release.volume : 0)
+    }
+    airborne.textContent = formation && timeUs >= contactUs ? microlitres(0)
+      : timeUs > contactUs ? '—' : microlitres(drop.volume)
     target.textContent = surface
     button('stone').setAttribute('aria-pressed', String(onStone))
     button('puddle').setAttribute('aria-pressed', String(!onStone))
     play.title = playing ? 'Pause' : timeUs === end ? 'Replay' : 'Play'
     play.setAttribute('aria-label', play.title)
-    state.textContent = timeUs >= contactUs ? `${surface} contact` : 'Airborne'
+    state.textContent = formation && drop.pendant ? timeUs / perSecond < formation.onset ? 'Collecting' : 'Necking'
+      : timeUs >= contactUs ? `${surface} contact` : 'Airborne'
     clock.value = milliseconds(timeUs)
     const offset = timeUs - contactUs
     relative.value = (offset < 0 ? '−' : offset > 0 ? '+' : '') + milliseconds(Math.abs(offset))
@@ -74,16 +93,27 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   function setRelease(next: typeof release) {
     release = next
     contactUs = Math.round(release.contact * perSecond)
-    size.value = (release.diameter * 1000).toFixed(1)
-    height.value = String(Number((release.height * 1000).toFixed(4)))
-    initialSpeed.valueAsNumber = release.initialSpeed
-    elongation.value = (release.elongation * 100).toFixed(1)
-    drag.checked = release.drag
-    diameter.textContent = `${size.value} mm`
+    const { formation } = release
+    formationMeasurements.hidden = button('detach').hidden = button('cancel-feed').hidden = !formation
+    document.querySelector('#volume-label')!.textContent = formation ? 'Release volume' : 'Initial volume'
+    document.querySelector('#mass-label')!.textContent = formation ? 'Release mass' : 'Initial mass'
+    if (formation) {
+      document.querySelector('#formation-model')!.textContent = formation.source === 'Dispenser' ? 'Approximated' : 'Experimental'
+      document.querySelector('#active-feed')!.textContent = `${formation.source} ${Math.round(formation.rate * 1e9)} µL/s`
+      document.querySelector('#detach-time')!.textContent = milliseconds(formation.detach * perSecond)
+    } else {
+      prescribed = release
+      size.value = (release.diameter * 1000).toFixed(1)
+      height.value = String(Number((release.height * 1000).toFixed(4)))
+      initialSpeed.valueAsNumber = release.initialSpeed
+      elongation.value = (release.elongation * 100).toFixed(1)
+      drag.checked = release.drag
+    }
+    diameter.textContent = `${(release.diameter * 1000).toFixed(formation ? 3 : 1)} mm`
     document.querySelector('#period')!.textContent = release.elongation ? `${(release.period * 1000).toFixed(2)} ms` : '—'
     document.querySelector('#volume')!.textContent = `${(release.volume * 1e9).toFixed(2)} µL`
     document.querySelector('#mass')!.textContent = `${(release.mass * 1e6).toFixed(2)} mg`
-    const measuredSize = size.valueAsNumber >= 4.3 && size.valueAsNumber <= 5.1
+    const measuredSize = release.diameter >= 0.0043 - 1e-9 && release.diameter <= 0.0051 + 1e-9
     document.querySelector('#validity')!.textContent = measuredSize && release.drag ? 'Approximated' : 'Experimental'
     document.querySelector('#range')!.textContent = measuredSize ? 'Within measured diameter range' : 'Experimental diameter'
     // Timusk, Fig. 2: about 30 ms. Compare periods only for matching inputs.
@@ -99,7 +129,12 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   }
   button('drip').onclick = () => setRelease(prescribedRelease(0.0047, prototypeRelease.height))
   button('prototype').onclick = () => setRelease(prototypeRelease)
-  document.querySelector('form')!.onsubmit = event => {
+  button('cancel-feed').onclick = () => setRelease(prescribed)
+  document.querySelector<HTMLFormElement>('#feed')!.onsubmit = event => {
+    event.preventDefault()
+    setRelease(pendantRelease(source.value as Source, rate.valueAsNumber / 1e9))
+  }
+  document.querySelector<HTMLFormElement>('form[aria-label="Prescribed release"]')!.onsubmit = event => {
     event.preventDefault()
     setRelease(prescribedRelease(size.valueAsNumber / 1000, height.valueAsNumber / 1000, {
       initialSpeed: initialSpeed.valueAsNumber, elongation: elongation.valueAsNumber / 100, drag: drag.checked,
@@ -114,6 +149,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     start = { now, timeUs: sample(now), divisor: Number(speed.value) }
   }
   button('reset').onclick = () => {
+    document.querySelector<HTMLFormElement>('#feed')!.reset()
     speed.selectedIndex = 0
     interval.selectedIndex = 0
     surface = 'Stone'
@@ -127,6 +163,9 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     show(timeUs + (forward ? 1 : -1) * Number(interval.value))
   }
   button('contact').onclick = () => show(contactUs)
+  button('detach').onclick = () => {
+    if (release.formation) show(Math.round(release.formation.detach * perSecond))
+  }
   back.onclick = () => show(timeUs - Number(interval.value))
   step.onclick = () => show(timeUs + Number(interval.value))
   play.onclick = () => show(step.disabled ? 0 : timeUs, !playing)

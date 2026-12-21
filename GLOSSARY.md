@@ -52,6 +52,10 @@ A saved viewpoint and framing within a **scene**. Selecting it leaves the weathe
 
 **Drip** — Water released from a nearby source such as a dispenser or roof tile. A **raindrop** entering the scene from above already has an incoming velocity.
 
+**Pendant drop** — A body of water hanging from a source. Its **neck** is the narrowing connection between the source and the lower bulb.
+
+**Detachment** — The instant the neck pinches off. The lower bulb begins free fall and the **residue** stays on the source.
+
 **Deposition** — An impact in which the liquid stays on or merges with the target. **Recoil** is the return motion after spreading. A **splash** ejects secondary droplets. A raised rim can remain attached.
 
 **Model validity** — The evidence supporting a particular prediction under stated conditions. Use one of the following descriptions for each reported behavior.

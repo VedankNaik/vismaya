@@ -1,5 +1,5 @@
 import { MathUtils, Vector3 } from 'three/webgpu'
-import { prototypeRelease, type CameraPreset, type Surface, type createScene } from '@vismaya/monsoon'
+import { prototypeRelease, type CameraPreset, type Surface, type Release, type createScene } from '@vismaya/monsoon'
 
 const strafe = ['KeyD', 'KeyA']
 const rise = ['KeyE', 'KeyQ']
@@ -8,7 +8,7 @@ const flightKeys = new Set([...strafe, ...rise, ...retreat])
 
 export function setupCamera(
   canvas: HTMLCanvasElement,
-  { camera, frame, fitFall, landing, dropCenter, setLaboratory }: ReturnType<typeof createScene>,
+  { camera, frame, fitFall, landing, dropCenter, sourceCenter, setLaboratory }: ReturnType<typeof createScene>,
   redraw: () => void,
 ) {
   camera.rotation.order = 'YXZ'
@@ -43,8 +43,9 @@ export function setupCamera(
   let preset: CameraPreset | undefined
   let fitPath = true
   let trackingOffset: Vector3 | undefined
+  let sourceView = false
   let surface: Surface = 'Stone'
-  let release = prototypeRelease
+  let release: Release = prototypeRelease
   let closeUp: Surface | undefined
   const orbit = document.querySelector<HTMLButtonElement>('#orbit')!
   const flight = document.querySelector<HTMLButtonElement>('#flight')!
@@ -53,7 +54,7 @@ export function setupCamera(
   let lastMove = 0
 
   function orbitPivot() {
-    return trackingOffset ? dropCenter : landing[closeUp ?? surface]
+    return trackingOffset ? dropCenter : sourceView ? sourceCenter : landing[closeUp ?? surface]
   }
 
   function setMode(free: boolean) {
@@ -131,6 +132,7 @@ export function setupCamera(
 
   function select(view: CameraPreset) {
     markPreset(view)
+    sourceView = view === 'Source macro'
     closeUp = view === 'Stone' || view === 'Puddle' ? view : undefined
     fitPath = view in presets || view === 'Profile'
     resize()
@@ -154,7 +156,7 @@ export function setupCamera(
     // Keep the pivot at the same coordinates in the rotated camera.
     const offset = camera.position.clone().sub(pivot).applyQuaternion(camera.quaternion.clone().invert())
     camera.rotation.y -= dx * 0.005
-    camera.rotation.x = MathUtils.clamp(camera.rotation.x - dy * 0.005, -Math.PI / 2, flying ? Math.PI / 2 : 0)
+    camera.rotation.x = MathUtils.clamp(camera.rotation.x - dy * 0.005, -Math.PI / 2, flying || sourceView ? Math.PI / 2 : 0)
     if (!flying) {
       camera.position.copy(offset.applyQuaternion(camera.quaternion)).add(pivot)
       if (fitPath) fitFall(closeUp ?? surface, above, below, release)

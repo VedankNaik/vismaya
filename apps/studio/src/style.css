@@ -1,4 +1,5 @@
 * { box-sizing: border-box }
+[hidden] { display: none !important }
 body {
   margin: 0;
   color: #f8fcfa;
@@ -94,6 +95,9 @@ details[open] summary { position: sticky; top: 0; background: #122328 }
 }
 form { margin: 0 12px 12px; max-width: 222px; border-top: 1px solid #ffffff38; padding-top: 10px }
 form .switch { margin: 8px 0 }
+#feed strong { display: block; margin-bottom: 8px; color: #b6efdf }
+#feed select { max-width: 100%; font-size: 12px }
+#active-feed, #formation-model { white-space: normal; font-size: 12px }
 form button { min-height: 30px; padding: 0 7px; font-size: 12px; flex: 1 }
 form label { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px }
 form input { width: 94px; background: #ffffff12; border: 0; padding: 5px; border-radius: 6px }
@@ -231,14 +235,14 @@ button[aria-pressed="true"] { background: #ffffff27; color: white }
 button:disabled { opacity: .4; cursor: default }
 .readout { gap: 14px; margin: 0 8px 10px; text-shadow: 0 1px 5px #021117 }
 output { font: 14px Consolas, monospace }
-#contact {
+#contact, #detach {
   min-height: 30px;
   color: #b6efdf;
   background: #0c1a1dbd;
   font-size: 12px;
   padding: 0 10px;
 }
-#contact:hover { background: #0c2627 }
+#contact:hover, #detach:hover { background: #0c2627 }
 #contact output { min-width: 11ch; text-align: right }
 label { font-size: 11px; color: #b6efdf; display: grid; gap: 2px }
 select {

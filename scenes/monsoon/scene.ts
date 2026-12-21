@@ -2,14 +2,17 @@ import {
   MathUtils, Vector3, DirectionalLight, HemisphereLight, Mesh, MeshStandardNodeMaterial,
   PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, MeshBasicNodeMaterial,
 } from 'three/webgpu'
-import { color, mix, positionWorld, smoothstep, positionGeometry, normalWorldGeometry, vec3, cameraPosition,
+import { color, mix, positionWorld, smoothstep, positionGeometry, normalWorldGeometry, normalWorld, vec3, cameraPosition,
   vec2, texture, uniform, distance, reflect, refract } from 'three/tsl'
 import { reflectedSky, stoneTextures } from './daylight'
-import { prototypeRelease, type Release } from './flight'
+import { prototypeRelease } from './flight'
+import type { Release } from './formation'
+import { createSource } from './source'
 export { prototypeRelease, prescribedRelease } from './flight'
+export { pendantRelease, type Release, type Source } from './formation'
 
 export type Surface = 'Stone' | 'Puddle'
-export type CameraPreset = 'Overview' | Surface | 'Macro' | 'Profile' | 'Top-down' | 'Surface-level' | 'Tracking'
+export type CameraPreset = 'Overview' | Surface | 'Macro' | 'Source macro' | 'Profile' | 'Top-down' | 'Surface-level' | 'Tracking'
 const absorptionTime = 0.1
 const rippleTime = 0.25
 const compressionTime = 0.025
@@ -29,6 +32,8 @@ export function createScene() {
     Stone: new Vector3(-offset, stoneHeight, 0),
     Puddle: new Vector3(offset, 0, 0),
   }
+  const trackingCenter = new Vector3()
+  const sourceCenter = new Vector3()
   function frame(preset: CameraPreset, width: number, height: number, release: Release, surface: Surface) {
     camera.aspect = width / height
     camera.zoom = 1
@@ -50,11 +55,15 @@ export function createScene() {
       if (preset === 'Profile') {
         target.y += release.height / 2 + release.initialRadius
         camera.position.set(0, 0, 0.23 * stretch)
+      } else if (preset === 'Source macro') {
+        target.copy(sourceCenter)
+        camera.position.set(0, -0.003, 0.05)
+        camera.zoom = 1.8
       } else if (preset === 'Top-down') {
         camera.position.set(0, 0.26, 0)
         camera.zoom = 4
       } else {
-        if (preset === 'Tracking') target.copy(drop.position)
+        if (preset === 'Tracking') target.copy(trackingCenter)
         else target.y += 0.003
         if (preset === 'Surface-level') camera.position.set(0, 0.001, 0.082)
         else camera.position.set(0, 0.024, 0.05)
@@ -166,6 +175,8 @@ export function createScene() {
   // Retire the prototype lens as it flattens. Otherwise the whole disc
   // catches the lab panel at grazing incidence just before it disappears.
   dropMaterial.opacityNode = smoothstep(0, 1, beadScaleY)
+  const cutHeight = uniform(1)
+  dropMaterial.maskNode = positionWorld.y.lessThanEqual(cutHeight)
   const drop = new Mesh(new SphereGeometry(1, 96, 64), dropMaterial)
 
   // Project downward rays onto a local flat target. Blur the transition at
@@ -204,12 +215,34 @@ export function createScene() {
   dropMaterial.colorNode = mix(reflectedLight, transmittedLight, fresnel.oneMinus().mul(escape)).add(glint)
   scene.add(drop)
 
+  const bridgeMaterial = new MeshBasicNodeMaterial()
+  const bridgeRay = reflect(ray, normalWorld)
+  const reflection = surroundings(positionWorld, bridgeRay)
+  const transmission = surroundings(positionWorld, refract(ray, normalWorld, 1 / ior))
+  const bridgeFresnel = ray.dot(normalWorld).add(1).clamp().pow(5).mul(0.98).add(0.02)
+  // A vertical strip light keeps the nearly cylindrical throat legible
+  // when both reflected and transmitted rays sample the plain backdrop.
+  const strip = smoothstep(0.78, 1, bridgeRay.x.abs()).mul(lab).mul(0.32)
+  bridgeMaterial.colorNode = mix(transmission, reflection, bridgeFresnel).add(strip)
+  const source = createSource(maps.grain, maps.patches, bridgeMaterial)
+  scene.add(source.group)
+
   function placeDrop(surface: Surface, time: number, release: Release) {
-    const { sample, contact } = release
+    const { sample, contact, formation } = release
     const onStone = surface === 'Stone'
     targetHeight.value = landing[surface].y
-    const { horizontal, vertical, gap, speed } = sample(time)
-    beadRadius.value = horizontal
+    const pendant = formation && time < formation.detach ? formation.profile(time) : undefined
+    source.group.position.copy(landing[surface])
+    source.group.position.y += formation?.elevation ?? release.height + release.initialRadius * 2
+    sourceCenter.copy(source.group.position)
+    sourceCenter.y -= 0.004
+    source.update(formation, time, pendant)
+    cutHeight.value = pendant ? source.group.position.y - pendant.length : 1
+    const flight = sample(time)
+    const { horizontal, vertical } = pendant ?? flight
+    const gap = pendant && formation ? formation.elevation - pendant.bottom : flight.gap
+    const speed = pendant && formation ? (pendant.center - formation.profile(Math.max(0, time - 1e-6)).center) / 1e-6 : flight.speed
+    beadRadius.value = pendant ? Math.min(horizontal, formation!.radius * 2) : horizontal
     const age = Math.max(0, time - contact)
     const soaking = onStone && time >= contact
     const progress = soaking ? Math.min(1, age / absorptionTime) : 0
@@ -222,16 +255,18 @@ export function createScene() {
     const remaining = Math.max(0, contact + compressionTime - time)
     const thickness = age > 0 ? remaining / compressionTime * Math.exp(-decay * age) : 1
     const radius = original ? horizontal : horizontal * (1 + 0.5 * (1 - thickness))
-    const cut = original ? 0 : Math.min(1, age * speed / vertical)
+    const cut = original || !age ? 0 : Math.min(1, age * speed / vertical)
     const axis = 2 * vertical * thickness / (2 - cut)
     contactRadius.value = radius * Math.sqrt(cut * (2 - cut))
     contactWeight.value = Math.min(1, 2 * cut) * thickness
     beadScaleY.value = thickness
-    drop.visible = thickness > 1e-6
+    drop.visible = thickness > 1e-6 && vertical > 0
     drop.scale.set(radius, axis, radius)
     drop.position.copy(landing[surface])
     drop.position.y += gap + axis * (1 - cut)
     dropCenter.value.copy(drop.position)
+    trackingCenter.copy(drop.position)
+    if (pendant) trackingCenter.y = source.group.position.y - pendant.center
     // Preserve the original reference shot. For prescribed drips, grow
     // the prototype footprint over two diameter transit times. This
     // is a visual transition, not a prediction of spreading or recoil.
@@ -241,8 +276,10 @@ export function createScene() {
     rippleWidth.value = Math.max(1e-6, 0.004 * onset)
     rippleStrength.value = !onStone && time >= contact ? -0.105 / (1 + age * 3) : 0
     wetRadius.value = soaking ? (0.009 + 0.004 * Math.sqrt(progress)) * onset : 0
-    return { gap, speed, width: 2 * horizontal, height: 2 * vertical,
-      volume: 4 * Math.PI * horizontal ** 2 * vertical / 3 }
+    return { gap, speed, pendant,
+      width: 2 * (pendant && pendant.depth < vertical ? pendant.neck : horizontal),
+      height: pendant?.bottom ?? 2 * vertical,
+      volume: pendant ? 0 : 4 * Math.PI * horizontal ** 2 * vertical / 3 }
   }
-  return { scene, camera, frame, fitFall, landing, dropCenter: drop.position, placeDrop, setLaboratory }
+  return { scene, camera, frame, fitFall, landing, dropCenter: trackingCenter, sourceCenter, placeDrop, setLaboratory }
 }
