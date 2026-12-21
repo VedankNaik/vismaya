@@ -13,8 +13,8 @@ async function start() {
   const monsoon = createScene()
   let dirty = true
   const controls = setupCamera(canvas, monsoon, () => { dirty = true })
-  const advance = setupPlayback((surface, time, release) => {
-    const measurements = monsoon.placeDrop(surface, time, release)
+  const advance = setupPlayback((surface, time, release, wetting) => {
+    const measurements = monsoon.placeDrop(surface, time, release, wetting)
     controls.updateForSample(surface, release)
     dirty = true
     return measurements

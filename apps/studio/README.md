@@ -6,6 +6,15 @@ Follow [one falling drop](https://github.com/VedankNaik/vismaya/issues/2) and wa
 
 From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen-lockfile` once. Then run `pnpm dev` to open the studio in your default browser. Keep the Vite terminal running during review.
 
+## Measure spread and recoil on glass
+
+1. Choose **Glass** in the playback bar, open **Inspector** and select **2.4 mm reference**. This resets the release and selects a smooth, water-repellent glass slide. Select **Lab** and **Surface-level**.
+2. Press **Contact** and step backward and forward by 0.05 ms. Watch the lower pole meet the slide at 156.918 ms. **Footprint** measures the diameter touching the slide. **Liquid width** includes the overhang and **Liquid height** includes the raised rim. **On glass** takes over from **Airborne volume** at contact. For a feed, **Delivered** describes the same transfer.
+3. Press **Maximum spread** to pause at +3.379 ms. Switch to **Top-down** to see the ring. Return to **Contact** and step forward 10 ms to see the recoil. Change **Wetting** to **Hydrophilic** at this instant to hold the contact line while the rim subsides. Both samples have the same smooth finish. Use **End** on the slider to see the settled profile.
+4. Restore **2.4 mm reference** and compare muted replay at 1× and 1/16×. Use 1/100× or finer for the rim. Switch off Lab for daylight. Selecting another target keeps the release. **Glass** also accepts a custom release or a pendant feed.
+
+See [Experiment C measurements and limits](../../research/monsoon/glass.md) for the coated slide comparison. Only the reference width curve through +15 ms is calibrated.
+
 ## Watch a pendant drop form
 
 1. Open **Inspector**, choose **Dispenser** or **Terracotta tile** and set **Supply rate** to 50 µL/s. **Start feed** prepares one empty source above the selected target and pauses at zero. Choose **Source macro** and **Lab**, then press **Play**.
@@ -17,13 +26,13 @@ See the [Experiment A measurements, assumptions and photographic comparison](../
 
 ## Repeat a fall
 
-1. Choose **Stone** or **Puddle** in the bottom playback bar. Either choice restarts the selected experiment above that surface.
+1. Choose **Stone**, **Puddle** or **Glass** in the bottom playback bar to restart the selected experiment above that surface.
 2. Open **Inspector**. Both presets start from rest with a 110.3625 mm gap between the lowest point and the target. **4.7 mm drip** starts 5% taller than its equivalent sphere, with still-air drag. **8 mm original** preserves the spherical gravity-only comparison. Edit diameter (1–8 mm), gap (10–200 mm), downward speed (0–0.4 m/s), initial elongation (0–5%) and drag, then press **Apply release**. This pauses at release. Changing surfaces keeps the applied conditions.
 3. Choose **Speed** (1×, 1/4×, 1/16×, 1/100×, 1/500× or 1/1000×). **Play** starts or resumes the fall. Pause at any point. Playback holds 100 ms after contact on stone and 250 ms after contact on water. **Replay** repeats the selected fall.
 4. The clock beside the slider shows elapsed scene time. **Contact** shows the signed time from first contact. Press it to pause at contact (150.414 ms for the drip, 150.000 ms for the original). Select **Step** (10, 1, 0.5, 0.1 or 0.05 ms) independently of speed. Step backward once at 0.05 ms to see dry stone or still water. Step forward twice to compare contact and the next instant. The slider arrow keys use the same interval. Drag to seek or use Home and End to reach either endpoint.
 5. **Reset** restores the 8 mm original, stone, 1×, 10 ms steps and scene time zero. The view selection and lighting stay as chosen. Each run starts with seed 1, still air and no earlier contacts.
 
-The inspector reports the gap below the moving lower pole and the center speed, holding the incoming **Impact speed** after contact. Compare **Airborne volume** from the current axes with **Initial volume** from the equivalent diameter. Width, height and airborne volume show the incoming shape at contact and clear afterward. Zero elongation leaves the mode unexcited.
+The inspector reports the gap below the moving lower pole and the center speed, holding the incoming **Impact speed** after contact. Compare **Airborne volume** from the current axes with **Initial volume** from the equivalent diameter. Flight width and height show the incoming shape at contact and clear afterward. Airborne volume clears after contact on the original prescribed stone and puddle runs. Zero elongation leaves the mode unexcited.
 
 ## Follow the oscillation
 

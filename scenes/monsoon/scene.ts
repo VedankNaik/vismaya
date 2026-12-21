@@ -1,5 +1,5 @@
 import {
-  MathUtils, Vector3, DirectionalLight, HemisphereLight, Mesh, MeshStandardNodeMaterial,
+  BoxGeometry, MathUtils, Vector3, DirectionalLight, HemisphereLight, Mesh, MeshStandardNodeMaterial,
   PerspectiveCamera, PlaneGeometry, Scene, SphereGeometry, MeshBasicNodeMaterial,
 } from 'three/webgpu'
 import { color, mix, positionWorld, smoothstep, positionGeometry, normalWorldGeometry, normalWorld, vec3, cameraPosition,
@@ -8,11 +8,13 @@ import { reflectedSky, stoneTextures } from './daylight'
 import { prototypeRelease } from './flight'
 import type { Release } from './formation'
 import { createSource } from './source'
+import { createFilm, spreading, type Wetting } from './glass'
+export { spreading, type Wetting }
 export { prototypeRelease, prescribedRelease } from './flight'
 export { pendantRelease, type Release, type Source } from './formation'
 
-export type Surface = 'Stone' | 'Puddle'
-export type CameraPreset = 'Overview' | Surface | 'Macro' | 'Source macro' | 'Profile' | 'Top-down' | 'Surface-level' | 'Tracking'
+export type Surface = 'Stone' | 'Puddle' | 'Glass'
+export type CameraPreset = 'Overview' | 'Stone' | 'Puddle' | 'Macro' | 'Source macro' | 'Profile' | 'Top-down' | 'Surface-level' | 'Tracking'
 const absorptionTime = 0.1
 const rippleTime = 0.25
 const compressionTime = 0.025
@@ -20,7 +22,11 @@ const seed = 1
 const stoneHeight = 0.003
 
 export function duration(surface: Surface, release: Release) {
-  return release.contact + (surface === 'Stone' ? absorptionTime : rippleTime)
+  if (surface === 'Glass') {
+    const { peak, recoil } = spreading(release)
+    return release.contact + peak + 5 * recoil
+  }
+  return release.contact + (surface === 'Puddle' ? rippleTime : absorptionTime)
 }
 
 export function createScene() {
@@ -30,6 +36,7 @@ export function createScene() {
   const offset = 0.045 + 0.012 * MathUtils.seededRandom(seed)
   const landing = {
     Stone: new Vector3(-offset, stoneHeight, 0),
+    Glass: new Vector3(-offset, stoneHeight + 0.001, 0),
     Puddle: new Vector3(offset, 0, 0),
   }
   const trackingCenter = new Vector3()
@@ -61,7 +68,7 @@ export function createScene() {
         camera.zoom = 1.8
       } else if (preset === 'Top-down') {
         // Inspect the landing below the opaque source at the same scale.
-        const distance = release.formation ? 0.10 : 0.26
+        const distance = release.formation || surface === 'Glass' ? 0.10 : 0.26
         camera.position.set(0, distance, 0)
         camera.zoom = 4 * distance / 0.26
       } else {
@@ -70,6 +77,14 @@ export function createScene() {
         if (preset === 'Surface-level') camera.position.set(0, 0.001, 0.082)
         else camera.position.set(0, 0.024, 0.05)
         camera.zoom = 1.6
+      }
+      if (surface === 'Glass' && (preset === 'Surface-level' || preset === 'Top-down')) {
+        // Resolve a sub-millimetre rim, allowing room for larger drips.
+        camera.zoom *= Math.min(2, 0.005 / release.diameter)
+        if (preset === 'Surface-level') {
+          target.y = landing.Glass.y + release.diameter * 0.42
+          camera.position.y = 0.0004
+        }
       }
       if (preset !== 'Profile') camera.zoom *= Math.min(1, camera.aspect * 0.85, height / 460)
       camera.position.add(target)
@@ -173,6 +188,13 @@ export function createScene() {
   const reflectance = ray.dot(normal).sub(ray.y).mul(1.8).add(0.72).clamp()
   puddle.colorNode = mix(color(0x143336).mul(grain).mul(shade), sky(reflected), reflectance)
   scene.add(new Mesh(ground, stone), new Mesh(new PlaneGeometry(8, 8).rotateX(-Math.PI / 2), puddle))
+  const glass = new MeshBasicNodeMaterial()
+  const sheen = sky(reflect(ray, vec3(0, 1, 0)))
+  glass.colorNode = mix(color(0x88a5a8), sheen, ray.y.abs().oneMinus().pow(5).mul(0.7).add(0.16)).mul(shade)
+  const slide = new Mesh(new BoxGeometry(0.055, 0.001, 0.075), glass)
+  slide.position.copy(landing.Glass)
+  slide.position.y -= 0.0005
+  scene.add(slide)
   const dropMaterial = new MeshBasicNodeMaterial({ transparent: true, depthWrite: false })
   // Retire the prototype lens as it flattens. Otherwise the whole disc
   // catches the lab panel at grazing incidence just before it disappears.
@@ -196,24 +218,27 @@ export function createScene() {
   // Trace the chord in unit sphere coordinates. Transform both surface
   // normals by the inverse axes so refraction follows the moving ellipsoid.
   const axes = uniform(drop.scale)
-  const entry = positionGeometry.normalize()
-  const outward = entry.div(axes).normalize()
   const ior = 1.333
-  const inside = refract(ray, outward, 1 / ior)
-  const chord = inside.div(axes).normalize()
-  const exit = entry.sub(chord.mul(entry.dot(chord).mul(2)))
-  const inward = exit.div(axes).normalize().negate()
-  const transmitted = refract(inside, inward, ior)
-  const mirror = reflect(ray, outward)
-  const reflectedLight = surroundings(positionWorld, mirror)
-  const transmittedLight = surroundings(dropCenter.add(exit.mul(axes)), transmitted)
-  const fresnel = ray.dot(outward).add(1).clamp().pow(5).mul(0.98).add(0.02)
-  // Fade to the reflected environment near total internal reflection.
-  const escape = smoothstep(0.66, 0.69, inside.dot(inward).negate())
-  const sunlight = smoothstep(0.965, 1, mirror.dot(vec3(sun.position.clone().normalize()))).pow(3)
-  const softbox = smoothstep(0.94, 1, mirror.dot(vec3(-0.45, 0.6, 0.66).normalize()))
-  const glint = mix(sunlight, softbox, lab)
-  dropMaterial.colorNode = mix(reflectedLight, transmittedLight, fresnel.oneMinus().mul(escape)).add(glint)
+  function lens(entry: typeof ray) {
+    const outward = entry.div(axes).normalize()
+    const inside = refract(ray, outward, 1 / ior)
+    const chord = inside.div(axes).normalize()
+    const exit = entry.sub(chord.mul(entry.dot(chord).mul(2)))
+    const inward = exit.div(axes).normalize().negate()
+    const transmitted = refract(inside, inward, ior)
+    const reflectedLight = surroundings(positionWorld, reflect(ray, outward))
+    const transmittedLight = surroundings(dropCenter.add(exit.mul(axes)), transmitted)
+    const fresnel = ray.dot(outward).add(1).clamp().pow(5).mul(0.98).add(0.02)
+    const escape = smoothstep(0.66, 0.69, inside.dot(inward).negate())
+    return mix(reflectedLight, transmittedLight, fresnel.oneMinus().mul(escape))
+  }
+  function glint(direction: typeof reflected) {
+    const sunlight = smoothstep(0.965, 1, direction.dot(vec3(sun.position.clone().normalize()))).pow(3)
+    const softbox = smoothstep(0.94, 1, direction.dot(vec3(-0.45, 0.6, 0.66).normalize()))
+    return mix(sunlight, softbox, lab)
+  }
+  const entry = positionGeometry.normalize()
+  dropMaterial.colorNode = lens(entry).add(glint(reflect(ray, entry.div(axes).normalize())))
   scene.add(drop)
 
   const bridgeMaterial = new MeshBasicNodeMaterial()
@@ -227,8 +252,20 @@ export function createScene() {
   bridgeMaterial.colorNode = mix(transmission, reflection, bridgeFresnel).add(strip)
   const source = createSource(maps.grain, maps.patches, bridgeMaterial)
   scene.add(source.group)
+  const film = createFilm()
+  const filmMaterial = new MeshBasicNodeMaterial()
+  // The sheet refracts towards the slide. Use its actual moving normal
+  // for both the reflected environment and the same light as in flight.
+  const slideLight = mix(transmission, color(0x88a5a8), 0.35)
+  const compression = uniform(0)
+  const incomingLight = lens(positionWorld.sub(dropCenter).div(axes).normalize())
+  const sheetLight = mix(slideLight, reflection, bridgeFresnel)
+  filmMaterial.colorNode = mix(incomingLight, sheetLight, compression).add(glint(bridgeRay))
+  const layer = new Mesh(film.geometry, filmMaterial)
+  layer.position.copy(landing.Glass)
+  scene.add(layer)
 
-  function placeDrop(surface: Surface, time: number, release: Release) {
+  function placeDrop(surface: Surface, time: number, release: Release, wetting: Wetting) {
     const { sample, contact, formation } = release
     const onStone = surface === 'Stone'
     targetHeight.value = landing[surface].y
@@ -244,6 +281,24 @@ export function createScene() {
     const halfWidth = pendant && pendant.depth < vertical ? pendant.neck : horizontal
     beadRadius.value = halfWidth
     const age = Math.max(0, time - contact)
+    slide.visible = surface === 'Glass'
+    const incoming = { gap, speed, feed, width: 2 * halfWidth,
+      height: pendant?.bottom ?? 2 * vertical,
+      volume: feed?.airborne ?? 4 * Math.PI * horizontal ** 2 * vertical / 3 }
+    layer.visible = slide.visible && age > 0
+    if (layer.visible) {
+      const deposit = film.sample(release, age, wetting)
+      drop.visible = false
+      drop.scale.set(horizontal, vertical, horizontal)
+      compression.value = MathUtils.smoothstep(age * speed / vertical, 0, 1)
+      dropCenter.value.copy(landing.Glass)
+      dropCenter.value.y += deposit.height / 2
+      trackingCenter.copy(dropCenter.value)
+      beadRadius.value = deposit.width / 2
+      beadScaleY.value = Math.min(1, deposit.height * 2 / deposit.width)
+      contactWeight.value = wetRadius.value = rippleStrength.value = 0
+      return { ...incoming, volume: 0, deposit }
+    }
     const soaking = onStone && time >= contact
     const progress = soaking ? Math.min(1, age / absorptionTime) : 0
     const original = release.diameter === prototypeRelease.diameter && !release.drag &&
@@ -274,11 +329,13 @@ export function createScene() {
     const onset = original ? 1 : transit * (2 - transit)
     rippleRadius.value = 0.0055 * onset + age * 0.24
     rippleWidth.value = Math.max(1e-6, 0.004 * onset)
-    rippleStrength.value = !onStone && time >= contact ? -0.105 / (1 + age * 3) : 0
+    rippleStrength.value = surface === 'Puddle' && time >= contact ? -0.105 / (1 + age * 3) : 0
     wetRadius.value = soaking ? (0.009 + 0.004 * Math.sqrt(progress)) * onset : 0
-    return { gap, speed, feed, width: 2 * halfWidth,
-      height: pendant?.bottom ?? 2 * vertical,
-      volume: feed?.airborne ?? 4 * Math.PI * horizontal ** 2 * vertical / 3 }
+    if (slide.visible && time >= contact) {
+      return { ...incoming, volume: 0, deposit: { width: incoming.width, height: incoming.height,
+        footprint: 0, volume: release.volume } }
+    }
+    return { ...incoming, deposit: undefined }
   }
   return { scene, camera, frame, fitFall, landing, dropCenter: trackingCenter, sourceCenter, placeDrop, setLaboratory }
 }
