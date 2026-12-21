@@ -8,15 +8,27 @@ export type Wetting = 'OTS' | 'Hydrophilic'
 
 // Gorin et al., Fig. 4b, smooth OTS glass. See research/monsoon/glass.md
 // for the fit and its limits. All times are relative to first contact.
-export function spreading(release: Release) {
+function impactParameters(release: Release) {
   const { diameter } = release
-  const { speed } = release.sample(release.contact)
+  const { horizontal, vertical, speed } = release.sample(release.contact)
   const weber = density * speed ** 2 * diameter / tension
-  const rest = Math.cbrt(2) * diameter // equal-volume hemisphere
-  const maximum = Math.max(rest, 0.96 * diameter * weber ** 0.25)
-  const peak = Math.round(0.75 * maximum / speed * 1e6) / 1e6
-  const recoil = 0.9 * Math.sqrt(density * diameter ** 3 / tension)
-  return { maximum, peak, rest, recoil }
+  const restWidth = Math.cbrt(2) * diameter // equal-volume hemisphere
+  const maxWidth = Math.max(restWidth, 0.96 * diameter * weber ** 0.25)
+  const timeToMax = Math.round(0.75 * maxWidth / speed * 1e6) / 1e6
+  const recoilTime = 0.9 * Math.sqrt(density * diameter ** 3 / tension)
+  const reference = diameter === 0.0024 && Math.abs(speed - 1.5) < 0.00005
+  return { horizontal, vertical, speed, maxWidth, timeToMax, restWidth, recoilTime, reference }
+}
+
+// The timeline, inspector and film share one impact per applied release.
+const impacts = new WeakMap<Release, ReturnType<typeof impactParameters>>()
+export function spreading(release: Release) {
+  let impact = impacts.get(release)
+  if (!impact) {
+    impact = impactParameters(release)
+    impacts.set(release, impact)
+  }
+  return impact
 }
 
 function smooth(x: number) {
@@ -33,17 +45,16 @@ export function createFilm() {
   const elevation = new Float64Array(rings + 1)
 
   function sample(release: Release, age: number, wetting: Wetting) {
-    const { horizontal, vertical, speed } = release.sample(release.contact)
-    const { maximum, peak, rest, recoil } = spreading(release)
-    const progress = Math.min(1, age / peak)
-    const elapsed = Math.max(0, age - peak) / recoil
+    const { horizontal, vertical, speed, maxWidth, timeToMax, restWidth, recoilTime } = spreading(release)
+    const progress = Math.min(1, age / timeToMax)
+    const elapsed = Math.max(0, age - timeToMax) / recoilTime
     // Damped capillary return with zero radial velocity at maximum width.
     const phase = Math.PI * elapsed
     const decay = 1.8
     const remaining = Math.exp(-decay * elapsed) * (Math.cos(phase) + decay / Math.PI * Math.sin(phase))
     // The hydrophilic comparison pins the line while the rim drains.
-    const footprint = age < peak ? maximum * Math.sqrt(progress * (2 - progress))
-      : wetting === 'Hydrophilic' ? maximum : rest + (maximum - rest) * remaining
+    const footprint = age < timeToMax ? maxWidth * Math.sqrt(progress * (2 - progress))
+      : wetting === 'Hydrophilic' ? maxWidth : restWidth + (maxWidth - restWidth) * remaining
     const cut = Math.min(1, speed * age / vertical)
     const arc = Math.acos(cut - 1)
     const extension = footprint / 2 - horizontal * Math.sin(arc)
@@ -86,7 +97,8 @@ export function createFilm() {
     // The displayed mesh has polygonal rings. Report their volume, including
     // the small deficit relative to the continuous surface of revolution.
     const sector = 2 * Math.PI / sides
-    return { width, height: height * scale, footprint, volume: volume * scale * Math.sin(sector) / sector }
+    return { width, height: height * scale, footprint, compression: flattened,
+      volume: volume * scale * Math.sin(sector) / sector }
   }
   return { geometry, sample }
 }

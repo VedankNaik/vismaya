@@ -71,6 +71,8 @@ test('wetting changes the return at fixed roughness while speed changes the spre
   const peak = await reading(page, 'Liquid width')
   await page.getByRole('slider').press('End')
   const coated = await reading(page, 'Liquid width')
+  await expect(slide).toContainText('Experimental')
+  await expect(slide).toContainText('Approximated height')
   await page.getByLabel('Wetting').selectOption('Hydrophilic')
   await expect(slide).toContainText('Experimental')
   expect(await reading(page, 'Liquid width')).toBeGreaterThan(2 * coated)
@@ -128,6 +130,23 @@ test('the side view keeps a single continuous silhouette above the slide', async
     expect(frame.data[(144 * frame.width + 210) * 4 + 1]).toBeGreaterThan(155)
     await button(page, 'Step forward').click()
   }
+  await button(page, 'Jump to contact').click()
+  await page.getByLabel('Step size').selectOption('1000')
+  await button(page, 'Step forward').click()
+  const compressed = await capture()
+  // At +1 ms the original bead must have cleared the region above the
+  // sheet. Check the middle stays filled all the way down to the glass.
+  const profile = silhouette(compressed)
+  expect(Math.min(...profile)).toBeGreaterThan(125)
+  expect(profile.filter(y => y < 150).length).toBeGreaterThan(190)
+  for (let y = 140; y < 159; y++) {
+    let filled = 0
+    for (let x = 190; x < 230; x++) {
+      const i = (y * compressed.width + x) * 4 + 1
+      if (compressed.data[i] - dry.data[i] > 16) filled++
+    }
+    expect(filled).toBeGreaterThan(30)
+  }
   await button(page, 'Maximum spread').click()
   const rim = silhouette(await capture())
   // At grazing incidence the near rim hides the thinner centre.
@@ -149,12 +168,11 @@ test('the top view reproduces a centred rim and its recoil at both speeds', asyn
   const capture = async () => PNG.sync.read(await page.screenshot({
     clip: { x: 460, y: 180, width: 360, height: 360 },
   }))
-  const dry = await capture()
-  // Measure both diameters through the landing, including the bright rim.
+  // Compare with bare glass beside the impact on the same scan line.
   function diameters(frame: PNG) {
     const changed = (x: number, y: number) => {
       const i = (y * frame.width + x) * 4 + 1
-      return Math.abs(frame.data[i] - dry.data[i]) > 20
+      return Math.abs(frame.data[i] - frame.data[y * frame.width * 4 + 1]) > 20
     }
     const indices = Array.from({ length: frame.width }, (_, i) => i)
     return [indices.filter(x => changed(x, 180)), indices.filter(y => changed(180, y))].map(line => {
@@ -162,6 +180,10 @@ test('the top view reproduces a centred rim and its recoil at both speeds', asyn
       return line.at(-1)! - line[0] + 1
     })
   }
+  // Keep the prescribed release in front of the camera during replay.
+  const release = await capture()
+  const green = (x: number) => release.data[(180 * release.width + x) * 4 + 1]
+  expect(Math.abs(green(180) - green(0))).toBeGreaterThan(20)
   await button(page, 'Maximum spread').click()
   // 6.75 mm at ~39 pixels/mm. Allow several pixels for edge contrast.
   for (const pixels of diameters(await capture())) {

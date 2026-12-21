@@ -11,6 +11,12 @@ function microlitres(volume: number) {
   return `${(volume * 1e9).toFixed(2)} µL`
 }
 
+function millimetres(length?: number) {
+  return length === undefined ? '—' : `${(length * 1000).toFixed(3)} mm`
+}
+
+const surfaces = ['Stone', 'Puddle', 'Glass'] as const
+
 export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDrop']) {
   const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
   const play = button('play')
@@ -57,13 +63,12 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     timeUs = Math.max(0, Math.min(us, end))
     playing = run && timeUs < end
     if (!playing) start = undefined
-    const onStone = surface === 'Stone'
     const drop = placeDrop(surface, timeUs / perSecond, release, wetting.value as Wetting)
-    gap.textContent = `${(drop.gap * 1000).toFixed(3)} mm`
+    gap.textContent = millimetres(drop.gap)
     velocityLabel.textContent = timeUs >= contactUs ? 'Impact speed' : 'Speed'
     velocity.textContent = `${drop.speed.toFixed(4)} m/s`
-    width.textContent = timeUs > contactUs ? '—' : `${(drop.width * 1000).toFixed(3)} mm`
-    length.textContent = timeUs > contactUs ? '—' : `${(drop.height * 1000).toFixed(3)} mm`
+    width.textContent = timeUs > contactUs ? '—' : millimetres(drop.width)
+    length.textContent = timeUs > contactUs ? '—' : millimetres(drop.height)
     const { feed } = drop
     if (feed) {
       document.querySelector('#neck')!.textContent = feed.necking ? `${(feed.neck * 2000).toFixed(3)} mm` : '—'
@@ -74,23 +79,21 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     const { deposit } = drop
     document.querySelector<HTMLElement>('#sample')!.hidden = surface !== 'Glass'
     if (surface === 'Glass') {
-      const { maximum, peak } = spreading(release)
-      const calibrated = wetting.value === 'OTS' && release.diameter === 0.0024 &&
-        Math.abs(release.sample(release.contact).speed - 1.5) < 0.00005
+      const { maxWidth, timeToMax, reference } = spreading(release)
+      const calibrated = wetting.value === 'OTS' && reference && timeUs - contactUs <= 15_000
       document.querySelector('#glass-validity')!.textContent = calibrated
-        ? 'Calibrated width through 15 ms' : 'Experimental spread'
-      document.querySelector('#maximum')!.textContent = `${(maximum * 1000).toFixed(3)} mm`
-      document.querySelector('#time-to-max')!.textContent = milliseconds(peak * perSecond)
-      document.querySelector('#liquid-width')!.textContent = deposit ? `${(deposit.width * 1000).toFixed(3)} mm` : '—'
-      document.querySelector('#liquid-height')!.textContent = deposit ? `${(deposit.height * 1000).toFixed(3)} mm` : '—'
-      document.querySelector('#footprint')!.textContent = deposit ? `${(deposit.footprint * 1000).toFixed(3)} mm` : '—'
+        ? 'Calibrated width through +15 ms · Approximated height'
+        : 'Experimental width · Approximated height'
+      document.querySelector('#maximum')!.textContent = millimetres(maxWidth)
+      document.querySelector('#time-to-max')!.textContent = milliseconds(timeToMax * perSecond)
+      document.querySelector('#liquid-width')!.textContent = millimetres(deposit?.width)
+      document.querySelector('#liquid-height')!.textContent = millimetres(deposit?.height)
+      document.querySelector('#footprint')!.textContent = millimetres(deposit?.footprint)
       document.querySelector('#deposited')!.textContent = microlitres(deposit?.volume ?? 0)
     }
     airborne.textContent = !feed && !deposit && timeUs > contactUs ? '—' : microlitres(drop.volume)
     target.textContent = surface
-    button('stone').setAttribute('aria-pressed', String(onStone))
-    button('puddle').setAttribute('aria-pressed', String(surface === 'Puddle'))
-    button('glass').setAttribute('aria-pressed', String(surface === 'Glass'))
+    for (const name of surfaces) button(name.toLowerCase()).ariaPressed = String(surface === name)
     play.title = playing ? 'Pause' : timeUs === end ? 'Replay' : 'Play'
     play.setAttribute('aria-label', play.title)
     state.textContent = feed?.pendant ? feed.necking ? 'Necking' : 'Collecting'
@@ -160,9 +163,9 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
       initialSpeed: initialSpeed.valueAsNumber, elongation: elongation.valueAsNumber / 100, drag: drag.checked,
     }))
   }
-  button('stone').onclick = () => { surface = 'Stone'; show(0) }
-  button('puddle').onclick = () => { surface = 'Puddle'; show(0) }
-  button('glass').onclick = () => { surface = 'Glass'; show(0) }
+  for (const name of surfaces) {
+    button(name.toLowerCase()).onclick = () => { surface = name; show(0) }
+  }
   speed.onchange = () => {
     if (!playing) return
     // Finish the old rate at the change, even between two rendered frames.
@@ -185,7 +188,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     show(timeUs + (forward ? 1 : -1) * Number(interval.value))
   }
   button('contact').onclick = () => show(contactUs)
-  button('peak').onclick = () => show(contactUs + Math.round(spreading(release).peak * perSecond))
+  button('peak').onclick = () => show(contactUs + Math.round(spreading(release).timeToMax * perSecond))
   button('detach').onclick = () => {
     if (release.formation) show(Math.round(release.formation.detach * perSecond))
   }

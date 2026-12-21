@@ -1,6 +1,6 @@
 # Experiment C · Water on smooth glass
 
-[Issue #15](https://github.com/VedankNaik/vismaya/issues/15) · 22 December 2026 · [Studio walkthrough](../../apps/studio/README.md#measure-spread-and-recoil-on-glass)
+[Issue #15](https://github.com/VedankNaik/vismaya/issues/15) · 22 December 2026 · Scene `eb1b10e` · [Studio walkthrough](../../apps/studio/README.md#measure-spread-and-recoil-on-glass)
 
 ## Physical comparison
 
@@ -28,8 +28,17 @@ The studio uses seed 1, still air and room-temperature fresh water (998 kg/m³, 
 
 **Functional.** [Playwright](../../tests/glass.spec.ts) steps from −0.05 to +0.05 ms, checks the side silhouette against the bare slide and measures the two axes of the ring from above. At zero gap the full incoming profile is still visible with zero footprint. The next step gives 1.158 mm of contact. The model shares a single contact clock, with zero observed accounting offset and rendered onset bounded by 0.05 ms. Replay at 1× and 1/16× returns to +10.082 ms through a 30 s pause.
 
+**Review corrections.** At `eb1b10e` the prescribed release started behind the top camera. The follow-up raises that camera from 100 to 260 mm and scales zoom proportionally. The browser now checks the visible release, the clearance above the compressed bead and its connection to the slide at +1 ms. The inspector marks the width Experimental beyond +15 ms. These corrections preserve the reported impact measurements.
+
 **Feed check.** At 50 µL/s the dispenser supplied 66.46 µL. At maximum spread the inspector showed 6.66 µL on the source and 59.75 µL on glass (0.08% difference from supply using rounded readings). The tile supplied 45.61 µL with 2.10 µL retained and 43.49 µL on glass (0.04%). Both deposits held these volumes through settling. The film is the delivered water, so adding the two readouts would double-count the drop.
 
 **Visual.** In local Lab stills the near rim hides the central depression at surface level. Top-down shows the annular highlight and continuous centre. The rim spans 0.421 mm vertically at maximum spread. By +10 ms the bead has narrowed and risen to 0.999 mm. In daylight the inverted canopy remains visible across contact and +0.05 ms. The glass uses a tinted reflective backing. The optical transition blends the incoming ellipsoid with a single refraction through the sheet, so reflections and the shadow remain approximate. Creator review of muted motion and realism is open.
 
-**Performance.** Windows, Intel Iris Xe, headless browsers, Lab, Surface-level, 1280 × 720, inspector open, 1/100× from contact. Chrome 159 WebGPU sampled 16.7 ms per frame and Chromium 160 WebGL 2 sampled 163.3 ms around +44 to +45 ms. These samples include browser scheduling. The fallback exceeds the 33.3 ms goal and can miss the entire impact at 1×. Use fine steps to inspect onset. Each update evaluates one profile with 64 intervals and 96 sectors. No stored history, background job, quality changes or secondary drops.
+**Performance.** Windows, Intel Iris Xe, headless browsers, Lab, Surface-level, 1280 × 720, inspector open, 1/100× from contact. Compare the same prescribed fall on Stone and Glass at +44 to +47 ms. The original Stone lens has disappeared by +25 ms. The Glass film remains attached through the end. The targets have different framing and shading, so the difference includes more than the cost of updating geometry.
+
+| Browser | Stone control | Glass |
+| --- | ---: | ---: |
+| Chrome 159 WebGPU | 16.7 ms | 16.7 ms |
+| Chromium 160 WebGL 2 | 116.7 ms | 163.3 ms |
+
+These frame intervals include browser scheduling. The fallback exceeds the 33.3 ms goal and can miss the entire impact at 1×. Use fine steps to inspect onset. Each update evaluates one profile with 64 intervals and 96 sectors. No stored history, background job, quality changes or secondary drops.

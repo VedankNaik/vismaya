@@ -23,8 +23,8 @@ const stoneHeight = 0.003
 
 export function duration(surface: Surface, release: Release) {
   if (surface === 'Glass') {
-    const { peak, recoil } = spreading(release)
-    return release.contact + peak + 5 * recoil
+    const { timeToMax, recoilTime } = spreading(release)
+    return release.contact + timeToMax + 5 * recoilTime
   }
   return release.contact + (surface === 'Puddle' ? rippleTime : absorptionTime)
 }
@@ -68,7 +68,7 @@ export function createScene() {
         camera.zoom = 1.8
       } else if (preset === 'Top-down') {
         // Inspect the landing below the opaque source at the same scale.
-        const distance = release.formation || surface === 'Glass' ? 0.10 : 0.26
+        const distance = release.formation ? 0.10 : 0.26
         camera.position.set(0, distance, 0)
         camera.zoom = 4 * distance / 0.26
       } else {
@@ -290,7 +290,7 @@ export function createScene() {
       const deposit = film.sample(release, age, wetting)
       drop.visible = false
       drop.scale.set(horizontal, vertical, horizontal)
-      compression.value = MathUtils.smoothstep(age * speed / vertical, 0, 1)
+      compression.value = deposit.compression
       dropCenter.value.copy(landing.Glass)
       dropCenter.value.y += deposit.height / 2
       trackingCenter.copy(dropCenter.value)
