@@ -1,6 +1,6 @@
 # Experiment A · One pendant drop
 
-Local review of [#14](https://github.com/VedankNaik/vismaya/issues/14), 21 December 2026. Follow the [studio walkthrough](../../apps/studio/README.md#watch-a-pendant-drop-form) with seed 1, still air, Stone, a stationary edge 120 mm above the target and the default preview. Start each comparison dry. The interval measures the first release from empty. A second drip would start with residue.
+Local review of [#14](https://github.com/VedankNaik/vismaya/issues/14), 21 December 2026. The rate sweep used `01a057f`. At `b222fac` the cap mesh follows the rim even during initial filling. Both sources reproduced the 50 µL/s readings on that revision. Follow the [studio walkthrough](../../apps/studio/README.md#watch-a-pendant-drop-form) with seed 1, still air, Stone, a stationary edge 120 mm above the target and the default preview. Start each comparison dry. The interval measures the first release from empty. A second drip would start with residue.
 
 ## Physical assumptions
 
@@ -34,6 +34,13 @@ Local stills show the broad shoulder narrowing into a short filament above a rou
 
 ## Functional and performance checks
 
-Playwright stepped through detachment and contact, compared the rendered neck and clear gap against the empty tile, replayed at 1× and 1/16×, changed feed, rejected an excessive rate and cancelled back to the applied prescribed fall. Seeking samples the profile directly with 32 bisections per cap and no history. The mesh reuses 96 × 48 bridge segments. Flight retains the 2,500-step limit. There is no queued solver work after cancellation.
+Playwright stepped through detachment and contact, compared the rendered neck and clear gap against the empty tile, replayed at 1× and 1/16×, changed feed, rejected an excessive rate and cancelled back to the applied prescribed fall. The underside view at 10 ms now shows the cap covering the nozzle at 10 µL/s. Top-down frames the target below the source so the landing remains visible. Seeking samples the profile directly with 32 bisections per cap and no history. The mesh reuses 96 × 48 bridge segments and a 96 × 64 cap. Flight retains the 2,500-step limit. There is no queued solver work after cancellation.
 
-Windows, Intel Iris Xe, muted headless playback, 1280 × 720, Lab, Source macro, Inspector open, 50 µL/s. Start 10 ms before separation at 1/100× and sample the frame interval after 3.5 s wall time. Chrome 159 WebGPU reported 16.7 ms for both sources. Chromium 160 WebGL 2 reported 140.0 ms for the tile and 123.3 ms for the dispenser. These are individual samples. Step through the last millisecond on the slower fallback. No quality changes were applied.
+Windows, Intel Iris Xe, muted headless playback, 1280 × 720, Lab, Source macro, Inspector open, 50 µL/s. Start 10 ms before separation at 1/100× and sample the frame interval after 3.5 s wall time. For the prescribed control start at release. These individual samples include browser scheduling. No quality changes were applied.
+
+| Browser | 4.7 mm control at `b222fac` | Tile at `01a057f` → `b222fac` | Dispenser at `01a057f` → `b222fac` |
+| --- | ---: | ---: | ---: |
+| Chrome 159 WebGPU | 16.7 ms | 16.7 → 16.7 ms | 16.7 → 16.7 ms |
+| Chromium 160 WebGL 2 | 106.7 ms | 140.0 → 130.0 ms | 123.3 → 116.7 ms |
+
+As in the [earlier studio checks](../../apps/studio/README.md#checks), the fallback misses the 33.3 ms target. Step through the last millisecond there. The prior Tracking view follows the drop and has a different workload from Source macro.
