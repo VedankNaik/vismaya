@@ -36,6 +36,7 @@ test('one bounded feed becomes residue and a moving, stretched drop', async ({ p
   expect(Math.abs(volume + residue - supplied) / supplied).toBeLessThan(0.01)
   expect(await reading(page, 'Height')).toBeGreaterThan(await reading(page, 'Width'))
   const gap = await reading(page, 'Gap')
+  const width = await reading(page, 'Width')
   const speed = await reading(page, 'Speed')
   expect(speed).toBeGreaterThan(0)
   await page.getByLabel('Step size').selectOption('50')
@@ -43,7 +44,11 @@ test('one bounded feed becomes residue and a moving, stretched drop', async ({ p
   await expect(state).toHaveText('Necking')
   expect(await reading(page, 'Airborne volume')).toBe(0)
   expect(await reading(page, 'On source')).toBeCloseTo(supplied, 1)
-  expect(await reading(page, 'Gap') - gap).toBeLessThan(0.04)
+  const descent = await reading(page, 'Gap') - gap
+  expect(descent).toBeGreaterThan(0)
+  expect(descent).toBeLessThan(0.04)
+  expect(Math.abs(await reading(page, 'Speed') - speed)).toBeLessThan(0.02)
+  expect(Math.abs(await reading(page, 'Width') - width)).toBeLessThan(0.01)
   await button(page, 'Step forward').click()
   expect(await reading(page, 'Gap')).toBe(gap)
   await button(page, 'Step forward').click()
@@ -156,4 +161,52 @@ test('replay at two speeds crosses the same tile separation as seeking', async (
     await button(page, 'Jump to contact').click()
     await expect(page.getByLabel('Drop state')).toHaveText('Puddle contact')
   }
+})
+
+test('the source leaves the first contact visible from above', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Inspector', { exact: true }).click()
+  await page.getByLabel('Inspection view').selectOption('Top-down')
+  const center = async () => PNG.sync.read(await page.screenshot({
+    clip: { x: 620, y: 340, width: 40, height: 40 },
+  }))
+  for (const [source, target] of [['Dispenser', 'Stone'], ['Terracotta', 'Puddle']]) {
+    await button(page, target).click()
+    await feed(page, source, 50)
+    const empty = await center()
+    await button(page, 'Jump to contact').click()
+    const impact = await center()
+    let changed = 0
+    for (let i = 0; i < empty.data.length; i += 4) {
+      if ([0, 1, 2].some(c => Math.abs(empty.data[i + c] - impact.data[i + c]) > 15)) changed++
+    }
+    // The puddle and lens reflect much of the same sky. Even a narrow
+    // visible arc distinguishes the contact from an opaque, stationary rim.
+    expect(changed).toBeGreaterThan(100)
+  }
+})
+
+test('a shallow cap covers the dispenser rim from below even at the slowest feed', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Inspector', { exact: true }).click()
+  await feed(page, 'Dispenser', 10)
+  await page.getByLabel('Inspection view').selectOption('Source macro')
+  await button(page, 'Laboratory').click()
+  await page.mouse.move(640, 510)
+  await page.mouse.down()
+  await page.mouse.move(640, 200)
+  await page.mouse.up()
+  // Look straight up at the 4 mm nozzle. Check the water reaches a
+  // patch between 1 and 1.5 mm from its axis after the first 0.1 µL.
+  const patch = async () => PNG.sync.read(await page.screenshot({
+    clip: { x: 685, y: 350, width: 15, height: 20 },
+  }))
+  const dry = await patch()
+  await button(page, 'Step forward').click()
+  const wet = await patch()
+  let changed = 0
+  for (let i = 1; i < wet.data.length; i += 4) {
+    if (Math.abs(wet.data[i] - dry.data[i]) > 10) changed++
+  }
+  expect(changed).toBeGreaterThan(200)
 })

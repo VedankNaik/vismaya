@@ -9,6 +9,7 @@ export type Source = keyof typeof edges
 export type Release = ReturnType<typeof prescribedRelease> & {
   formation?: ReturnType<typeof pendantRelease>['formation']
 }
+export type SourceSample = ReturnType<NonNullable<Release['formation']>['sample']>
 
 // A spheroid cut by the neck plane. Solve for the depth h below that plane
 // from the cap volume, with aspect ratio s. At zero neck this is the flight lens.
@@ -54,12 +55,29 @@ export function pendantRelease(source: Source, rate: number) {
     const center = h ? length + h * (4 * b - h) / (12 * b - 4 * h) : 0
     return { ...cap, bottom, length, neck, supplied, bridge, center }
   }
-  const end = profile(detach)
+  function pendantAt(time: number) {
+    const cap = profile(time)
+    const speed = (cap.center - profile(Math.max(0, time - 1e-6)).center) / 1e-6
+    return { ...cap, gap: elevation - cap.bottom, speed }
+  }
+  const end = pendantAt(detach)
   const diameter = Math.cbrt(6 * (end.supplied - end.bridge) / Math.PI)
-  const initialSpeed = (end.center - profile(detach - 1e-6).center) / 1e-6
-  const flight = prescribedRelease(diameter, elevation - end.bottom, { elongation, initialSpeed })
+  const flight = prescribedRelease(diameter, end.gap, { elongation, initialSpeed: end.speed })
   const contact = Math.round((detach + flight.contact) * 1e6) / 1e6
-  const formation = { source, rate, radius, elevation, onset, detach, end, profile }
+  function sample(time: number) {
+    const pendant = time < detach ? pendantAt(time) : undefined
+    // Retract to a rounded cap after pinch-off. Integral of (1-u)^p is
+    // 1/(p+1), so shortening as p falls from 4 to 1 conserves the residue.
+    const power = 4 - 3 * Math.min(1, Math.max(0, (time - detach) * 2 / thinning))
+    const length = pendant?.length ?? end.length * (power + 1) / 5
+    return { source, radius, pendant, length, power, neck: pendant?.neck ?? 0,
+      necking: !!pendant && time >= onset,
+      supplied: pendant?.supplied ?? end.supplied,
+      retained: pendant?.supplied ?? end.bridge,
+      airborne: !pendant && time < contact ? flight.volume : 0,
+      delivered: time >= contact ? flight.volume : 0 }
+  }
+  const formation = { source, rate, elevation, detach, sample }
   return { ...flight, formation, contact,
     sample: (time: number) => flight.sample(time >= contact ? flight.contact : Math.max(0, time - detach)) }
 }

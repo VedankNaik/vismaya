@@ -60,8 +60,10 @@ export function createScene() {
         camera.position.set(0, -0.003, 0.05)
         camera.zoom = 1.8
       } else if (preset === 'Top-down') {
-        camera.position.set(0, 0.26, 0)
-        camera.zoom = 4
+        // Inspect the landing below the opaque source at the same scale.
+        const distance = release.formation ? 0.10 : 0.26
+        camera.position.set(0, distance, 0)
+        camera.zoom = 4 * distance / 0.26
       } else {
         if (preset === 'Tracking') target.copy(trackingCenter)
         else target.y += 0.003
@@ -175,9 +177,8 @@ export function createScene() {
   // Retire the prototype lens as it flattens. Otherwise the whole disc
   // catches the lab panel at grazing incidence just before it disappears.
   dropMaterial.opacityNode = smoothstep(0, 1, beadScaleY)
-  const cutHeight = uniform(1)
-  dropMaterial.maskNode = positionWorld.y.lessThanEqual(cutHeight)
-  const drop = new Mesh(new SphereGeometry(1, 96, 64), dropMaterial)
+  const sphere = new SphereGeometry(1, 96, 64)
+  const drop = new Mesh(sphere, dropMaterial)
 
   // Project downward rays onto a local flat target. Blur the transition at
   // the horizon where an infinite plane would amplify tiny changes in angle.
@@ -231,18 +232,17 @@ export function createScene() {
     const { sample, contact, formation } = release
     const onStone = surface === 'Stone'
     targetHeight.value = landing[surface].y
-    const pendant = formation && time < formation.detach ? formation.profile(time) : undefined
+    const feed = formation?.sample(time)
+    const pendant = feed?.pendant
     source.group.position.copy(landing[surface])
     source.group.position.y += formation?.elevation ?? release.height + release.initialRadius * 2
     sourceCenter.copy(source.group.position)
     sourceCenter.y -= 0.004
-    source.update(formation, time, pendant)
-    cutHeight.value = pendant ? source.group.position.y - pendant.length : 1
-    const flight = sample(time)
-    const { horizontal, vertical } = pendant ?? flight
-    const gap = pendant && formation ? formation.elevation - pendant.bottom : flight.gap
-    const speed = pendant && formation ? (pendant.center - formation.profile(Math.max(0, time - 1e-6)).center) / 1e-6 : flight.speed
-    beadRadius.value = pendant ? Math.min(horizontal, formation!.radius * 2) : horizontal
+    source.update(feed)
+    drop.geometry = pendant ? source.cap : sphere
+    const { horizontal, vertical, gap, speed } = pendant ?? sample(time)
+    const halfWidth = pendant && pendant.depth < vertical ? pendant.neck : horizontal
+    beadRadius.value = halfWidth
     const age = Math.max(0, time - contact)
     const soaking = onStone && time >= contact
     const progress = soaking ? Math.min(1, age / absorptionTime) : 0
@@ -251,7 +251,7 @@ export function createScene() {
     // Keep the crown moving at the incident speed, then ease its descent.
     // The opaque surface clips the ellipsoid into a cap. The cut grows
     // from the lower pole to its equator over one radius transit time.
-    const decay = original ? 0 : Math.max(0, speed / (2 * vertical) - 1 / compressionTime)
+    const decay = original || !age ? 0 : Math.max(0, speed / (2 * vertical) - 1 / compressionTime)
     const remaining = Math.max(0, contact + compressionTime - time)
     const thickness = age > 0 ? remaining / compressionTime * Math.exp(-decay * age) : 1
     const radius = original ? horizontal : horizontal * (1 + 0.5 * (1 - thickness))
@@ -276,10 +276,9 @@ export function createScene() {
     rippleWidth.value = Math.max(1e-6, 0.004 * onset)
     rippleStrength.value = !onStone && time >= contact ? -0.105 / (1 + age * 3) : 0
     wetRadius.value = soaking ? (0.009 + 0.004 * Math.sqrt(progress)) * onset : 0
-    return { gap, speed, pendant,
-      width: 2 * (pendant && pendant.depth < vertical ? pendant.neck : horizontal),
+    return { gap, speed, feed, width: 2 * halfWidth,
       height: pendant?.bottom ?? 2 * vertical,
-      volume: pendant ? 0 : 4 * Math.PI * horizontal ** 2 * vertical / 3 }
+      volume: feed?.airborne ?? 4 * Math.PI * horizontal ** 2 * vertical / 3 }
   }
   return { scene, camera, frame, fitFall, landing, dropCenter: trackingCenter, sourceCenter, placeDrop, setLaboratory }
 }

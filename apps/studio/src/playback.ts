@@ -62,23 +62,20 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     velocity.textContent = `${drop.speed.toFixed(4)} m/s`
     width.textContent = timeUs > contactUs ? '—' : `${(drop.width * 1000).toFixed(3)} mm`
     length.textContent = timeUs > contactUs ? '—' : `${(drop.height * 1000).toFixed(3)} mm`
-    const { formation } = release
-    if (formation) {
-      const { pendant } = drop
-      document.querySelector('#neck')!.textContent = pendant && timeUs / perSecond >= formation.onset
-        ? `${(pendant.neck * 2000).toFixed(3)} mm` : '—'
-      document.querySelector('#supplied')!.textContent = microlitres(pendant?.supplied ?? formation.end.supplied)
-      document.querySelector('#retained')!.textContent = microlitres(pendant?.supplied ?? formation.end.bridge)
-      document.querySelector('#delivered')!.textContent = microlitres(timeUs >= contactUs ? release.volume : 0)
+    const { feed } = drop
+    if (feed) {
+      document.querySelector('#neck')!.textContent = feed.necking ? `${(feed.neck * 2000).toFixed(3)} mm` : '—'
+      document.querySelector('#supplied')!.textContent = microlitres(feed.supplied)
+      document.querySelector('#retained')!.textContent = microlitres(feed.retained)
+      document.querySelector('#delivered')!.textContent = microlitres(feed.delivered)
     }
-    airborne.textContent = formation && timeUs >= contactUs ? microlitres(0)
-      : timeUs > contactUs ? '—' : microlitres(drop.volume)
+    airborne.textContent = !feed && timeUs > contactUs ? '—' : microlitres(drop.volume)
     target.textContent = surface
     button('stone').setAttribute('aria-pressed', String(onStone))
     button('puddle').setAttribute('aria-pressed', String(!onStone))
     play.title = playing ? 'Pause' : timeUs === end ? 'Replay' : 'Play'
     play.setAttribute('aria-label', play.title)
-    state.textContent = formation && drop.pendant ? timeUs / perSecond < formation.onset ? 'Collecting' : 'Necking'
+    state.textContent = feed?.pendant ? feed.necking ? 'Necking' : 'Collecting'
       : timeUs >= contactUs ? `${surface} contact` : 'Airborne'
     clock.value = milliseconds(timeUs)
     const offset = timeUs - contactUs
@@ -117,7 +114,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     document.querySelector('#validity')!.textContent = measuredSize && release.drag ? 'Approximated' : 'Experimental'
     document.querySelector('#range')!.textContent = measuredSize ? 'Within measured diameter range' : 'Experimental diameter'
     // Timusk, Fig. 2: about 30 ms. Compare periods only for matching inputs.
-    const comparable = release.drag && release.diameter >= 0.0043 - 1e-9 && release.diameter <= 0.0051 + 1e-9 &&
+    const comparable = release.drag && measuredSize &&
       release.initialSpeed >= 0.3 - 1e-9 && release.initialSpeed <= 0.4 + 1e-9 && Math.abs(release.elongation - 0.05) < 1e-9
     // At rest with no stretch there is neither an incoming speed nor an oscillation to compare.
     const unavailable = release.initialSpeed === 0 && release.elongation === 0

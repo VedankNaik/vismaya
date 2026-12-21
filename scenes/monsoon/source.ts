@@ -1,7 +1,7 @@
-import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial,
+import { BoxGeometry, CylinderGeometry, Group, Mesh, MeshBasicNodeMaterial, MeshStandardNodeMaterial, SphereGeometry,
   type Texture } from 'three/webgpu'
 import { color, mix, positionWorld, smoothstep, texture } from 'three/tsl'
-import type { Release } from './formation'
+import type { SourceSample } from './formation'
 
 export function createSource(grain: Texture, patches: Texture, water: MeshBasicNodeMaterial) {
   const group = new Group()
@@ -37,19 +37,32 @@ export function createSource(grain: Texture, patches: Texture, water: MeshBasicN
   const uvRing = rings.getAttribute('uv')
   group.add(nozzle, edge, bridge)
 
-  function update(formation: Release['formation'], time: number, pendant?: ReturnType<NonNullable<Release['formation']>['profile']>) {
-    group.visible = !!formation
-    if (!formation) return
-    const { radius, source, end, detach, onset } = formation
+  // Start off the upper pole to include every triangle along the rim.
+  // Redistribute all latitude rings over the visible cap, even for a thin film.
+  const cap = new SphereGeometry(1, 96, 64, 0, 2 * Math.PI, 0.001, Math.PI - 0.001)
+  const surface = cap.getAttribute('position')
+  const uvCap = cap.getAttribute('uv')
+  function fitCap(depth: number, vertical: number) {
+    const angle = Math.acos(Math.max(-1, 1 - depth / vertical))
+    for (let i = 0; i < surface.count; i++) {
+      const latitude = angle * uvCap.getY(i)
+      const longitude = 2 * Math.PI * uvCap.getX(i)
+      const r = Math.sin(latitude)
+      surface.setXYZ(i, -r * Math.cos(longitude), -Math.cos(latitude), r * Math.sin(longitude))
+    }
+    surface.needsUpdate = true
+    cap.computeBoundingSphere()
+  }
+
+  function update(sample?: SourceSample) {
+    group.visible = !!sample
+    if (!sample) return
+    const { radius, source, length, power, neck, pendant } = sample
     nozzle.visible = source === 'Dispenser'
     nozzle.scale.set(radius, 0.02, radius)
     edge.visible = !nozzle.visible
-    bridge.visible = time > 0
-    // Retract to a rounded cap after pinch-off. Integral of (1-u)^p is
-    // 1/(p+1), so shortening as p falls from 4 to 1 conserves the residue.
-    const power = 4 - 3 * Math.min(1, Math.max(0, (time - detach) * 2 / (detach - onset)))
-    const length = pendant?.length ?? end.length * (power + 1) / 5
-    const neck = pendant?.neck ?? 0
+    bridge.visible = length > 0
+    if (pendant?.depth) fitCap(pendant.depth, pendant.vertical)
     for (let i = 0; i < points.count; i++) {
       const v = uvRing.getY(i)
       const angle = uvRing.getX(i) * 2 * Math.PI
@@ -60,5 +73,5 @@ export function createSource(grain: Texture, patches: Texture, water: MeshBasicN
     rings.computeVertexNormals()
     rings.computeBoundingSphere()
   }
-  return { group, update }
+  return { group, update, cap }
 }
