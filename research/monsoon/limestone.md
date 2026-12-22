@@ -1,6 +1,6 @@
 # Experiment D · Water on Savonnières limestone
 
-[Issue #16](https://github.com/VedankNaik/vismaya/issues/16) · 22 December 2026 · [Studio walkthrough](../../apps/studio/README.md#watch-water-soak-into-limestone)
+[Issue #16](https://github.com/VedankNaik/vismaya/issues/16) · 22 December 2026 · Scene `87f5089` · Inspector and shared spread calculation `fd8bb5d` · [Studio walkthrough](../../apps/studio/README.md#watch-water-soak-into-limestone)
 
 ## Physical comparison
 
@@ -35,6 +35,15 @@ The normalized absorbed fraction at 1 s is about 0.125 versus roughly 0.14 on th
 
 **Functional.** [Playwright](../../tests/limestone.spec.ts) steps across contact at 0.05 ms, checks the pinned footprint and surface balance, measures the side silhouette and overhead outline, and checks a tile feed. At 1× and 1/16×, replay reaches +10.226 ms with matching readings after a 30 s pause. The puddle stays calm. Reset clears the wet mark. The inspector transfers the water at the same scene time as flight ends, with zero observed clock offset.
 
+**Review correction.** At `87f5089` a 1 mm drop at 51% uptake showed 0.27 + 0.26 µL. That exceeded its 0.5236 µL supply by 1.22% due to rounding. At `fd8bb5d` the stone measurements show three decimals and distinguish a trace below 0.001 µL from zero. Playwright checks both the 1% reporting budget and the last 0.05 ms before depletion. The reference label now limits calibration to peak and pinning.
+
 **Visual.** In local Lab side captures at 1280 × 720, the thin rim at +2.8 ms gives way to a higher centre at +10 ms. At +3 s the cap remains attached. Daylight overhead stills show grain through the cap and an irregular dark mark at depletion. Tapering the edge displacement reduced radial streaks through the centre. Bright highlights can still split near the edge. The wet colour and reflection are approximations. Creator review of muted motion remains open.
 
-**Performance.** Windows, Intel Iris Xe, headless, inspector open, Lab, Surface-level, 1280 × 720 at 1/100× from contact. At about +42 ms Chrome WebGPU reported 17.3 ms per frame. At about +44 ms Chromium WebGL 2 reported 113.3 ms. These are short samples including browser scheduling. The fallback misses the 33.3 ms target. Use stepping to inspect onset. Both paths use the same 64 intervals, 96 sectors and 128 × 128 local grain patch. No quality changes, background jobs or secondary particles.
+**Performance.** Windows, Intel Iris Xe, headless, inspector open, Lab, Surface-level, 1280 × 720 at 1/100× from contact. Apply the same 2 mm release described above to the original Stone preview and the limestone sample. Both reach contact at 103.774 ms. Read the frame interval after about 4.2 s of wall time (+42 to +46 ms in the scene).
+
+| Browser | Original Stone, `8b99b89` | Limestone, `fd8bb5d` |
+| --- | ---: | ---: |
+| Chrome 159 WebGPU | 16.7 ms | 16.7 ms |
+| Chromium 160 WebGL 2 | 103.3 ms | 176.7 ms |
+
+These short samples include browser scheduling. An earlier limestone run at `87f5089` gave 17.3 and 113.3 ms respectively. The original bead is already gone by +25 ms. The limestone camera magnifies the retained cap, so the comparison includes differences in framing and shading. The fallback misses the 33.3 ms target. Use stepping to inspect onset. Both limestone backends use the same 64 intervals, 96 sectors and 128 × 128 local grain patch. No quality changes, background jobs or secondary particles.
