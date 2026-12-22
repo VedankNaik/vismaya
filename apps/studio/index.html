@@ -32,6 +32,28 @@
               <dt id="volume-label">Initial volume</dt><dd id="volume"></dd>
               <dt id="mass-label">Initial mass</dt><dd id="mass"></dd>
             </dl>
+            <div id="rock" hidden>
+              <form aria-label="Porous stone">
+                <strong>Experiment D · Porous stone</strong>
+                <label>Stone sample
+                  <select id="stone-sample">
+                    <option value="Stone">Original preview</option>
+                    <option value="Limestone">Savonnières</option>
+                  </select>
+                </label>
+                <button type="button" id="lee">2 mm limestone reference</button>
+                <button type="button" id="stone-peak" hidden>Peak spread</button>
+                <p id="stone-validity"></p>
+              </form>
+              <dl aria-label="Stone measurements" hidden>
+                <dt>Phase</dt><dd id="stone-phase"></dd>
+                <dt>Contact diameter</dt><dd id="contact-width"></dd>
+                <dt>Cap height</dt><dd id="cap-height"></dd>
+                <dt>On stone</dt><dd id="on-stone"></dd>
+                <dt>Absorbed</dt><dd id="absorbed"></dd>
+                <dt>Ejected</dt><dd id="ejected"></dd>
+              </dl>
+            </div>
             <div id="sample" hidden>
               <form aria-label="Glass slide">
                 <strong>Experiment C · Smooth glass</strong>
@@ -116,7 +138,7 @@
               <p>Timusk’s faucet · 4.7 ± 0.4 mm, about 0.3–0.4 m/s downward. Both presets start at rest. Try 1–8 mm across a 10–200 mm gap, 0–0.4 m/s and 0–5% initial stretch.</p>
               <p>The comparison with Timusk’s drop applies only when drag is on, the diameter is 4.3–5.1 mm, the release speed 0.30–0.40 m/s and the elongation 5%. It matches inputs, never validates, and is separate from the flight model above.</p>
               <p>Fresh water at 998 kg/m³, 0.0728 N/m and 1 mPa·s. Gravity 9.81 m/s². Drag uses a sphere in still air. No height is validated.</p>
-              <p>Flight measurements end at contact. The stone and puddle responses are visual approximations. Incoming rain and splash are out of scope.</p>
+              <p>Flight measurements end at contact. The original stone and puddle previews are visual approximations. Incoming rain and splash are out of scope.</p>
             </form>
           </details>
         </div>

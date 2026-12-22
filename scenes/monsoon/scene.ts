@@ -4,16 +4,18 @@ import {
 } from 'three/webgpu'
 import { color, mix, positionWorld, smoothstep, positionGeometry, normalWorldGeometry, normalWorld, vec3, cameraPosition,
   vec2, texture, uniform, distance, reflect, refract } from 'three/tsl'
-import { reflectedSky, stoneTextures } from './daylight'
+import { reflectedSky, stoneFrequency, stoneTextures } from './daylight'
 import { prototypeRelease } from './flight'
 import type { Release } from './formation'
 import { createSource } from './source'
-import { createFilm, spreading, type Wetting } from './glass'
-export { spreading, type Wetting }
+import { createFilm } from './film'
+import { spreading, type Wetting } from './glass'
+import { limestoneDeposit, limestoneImpact } from './limestone'
+export { limestoneImpact, spreading, type Wetting }
 export { prototypeRelease, prescribedRelease } from './flight'
 export { pendantRelease, type Release, type Source } from './formation'
 
-export type Surface = 'Stone' | 'Puddle' | 'Glass'
+export type Surface = 'Stone' | 'Puddle' | 'Glass' | 'Limestone'
 export type CameraPreset = 'Overview' | 'Stone' | 'Puddle' | 'Macro' | 'Source macro' | 'Profile' | 'Top-down' | 'Surface-level' | 'Tracking'
 const absorptionTime = 0.1
 const rippleTime = 0.25
@@ -22,6 +24,7 @@ const seed = 1
 const stoneHeight = 0.003
 
 export function duration(surface: Surface, release: Release) {
+  if (surface === 'Limestone') return release.contact + limestoneImpact(release).depletion
   if (surface === 'Glass') {
     const { timeToMax, recoilTime } = spreading(release)
     return release.contact + timeToMax + 5 * recoilTime
@@ -36,6 +39,7 @@ export function createScene() {
   const offset = 0.045 + 0.012 * MathUtils.seededRandom(seed)
   const landing = {
     Stone: new Vector3(-offset, stoneHeight, 0),
+    Limestone: new Vector3(-offset, stoneHeight, 0),
     Glass: new Vector3(-offset, stoneHeight + 0.001, 0),
     Puddle: new Vector3(offset, 0, 0),
   }
@@ -78,11 +82,11 @@ export function createScene() {
         else camera.position.set(0, 0.024, 0.05)
         camera.zoom = 1.6
       }
-      if (surface === 'Glass' && (preset === 'Surface-level' || preset === 'Top-down')) {
+      if ((surface === 'Glass' || surface === 'Limestone') && (preset === 'Surface-level' || preset === 'Top-down')) {
         // Resolve a sub-millimetre rim, allowing room for larger drips.
         camera.zoom *= Math.min(2, 0.005 / release.diameter)
         if (preset === 'Surface-level') {
-          target.y = landing.Glass.y + release.diameter * 0.42
+          target.y = landing[surface].y + release.diameter * 0.42
           camera.position.y = 0.0004
         }
       }
@@ -138,8 +142,8 @@ export function createScene() {
   const beadScaleY = uniform(1)
   const beadRadius = uniform(0.004)
   const shade = mix(1, smoothstep(beadRadius, beadRadius.mul(2.25), distance(positionWorld, dropCenter)), beadScaleY.mul(0.64))
-  const maps = stoneTextures()
-  const uv = positionWorld.xz.mul(2.4).add(0.5)
+  const maps = stoneTextures(landing.Stone.x)
+  const uv = positionWorld.xz.mul(stoneFrequency).add(0.5)
   const grain = texture(maps.grain, uv).r
   const patches = texture(maps.patches, uv).r
   const cracks = smoothstep(0.08, 0.26, patches).oneMinus()
@@ -148,6 +152,7 @@ export function createScene() {
   const edge = smoothstep(0, stoneHeight, positionWorld.y)
   // Vary the absorption front with the pores in the stone. Keep the grain underneath.
   const wetRadius = uniform(0)
+  const limestoneFilm = uniform(0)
   const reach = wetRadius.mul(pigment.oneMinus().add(0.5))
   const fromImpact = distance(positionWorld.xz, dropCenter.xz)
   // Carry the contact line at the cap's intersection with the plane,
@@ -155,7 +160,7 @@ export function createScene() {
   const contactRadius = uniform(0)
   const contactWeight = uniform(0)
   const rim = smoothstep(0, 0.0006, fromImpact.sub(contactRadius).abs()).oneMinus().mul(contactWeight)
-  const wet = smoothstep(0, 0.0015, reach.sub(fromImpact)).max(rim)
+  const wet = smoothstep(0, mix(0.0015, 0.00024, limestoneFilm), reach.sub(fromImpact)).max(rim)
   const sample = mix(mineral, color(0x859399), lab.mul(0.88))
   stone.colorNode = sample.mul(edge.mul(0.7).add(0.3)).mul(shade).mul(mix(1, 0.23, wet))
 
@@ -208,7 +213,7 @@ export function createScene() {
   function surroundings(origin: typeof positionWorld, direction: typeof reflected) {
     const travel = origin.y.sub(targetHeight).div(direction.y.negate().max(0.05))
     const hit = origin.xz.add(direction.xz.mul(travel))
-    const rock = texture(maps.grain, hit.mul(2.4).add(0.5)).r
+    const rock = texture(maps.grain, hit.mul(stoneFrequency).add(0.5)).r
     const floor = mix(color(0x887963).mul(rock), color(0x76858a), lab)
     const water = sky(reflect(direction, vec3(0, 1, 0))).mul(0.72)
     const groundLight = mix(floor, water, smoothstep(-0.01, 0.01, hit.x))
@@ -252,17 +257,18 @@ export function createScene() {
   bridgeMaterial.colorNode = mix(transmission, reflection, bridgeFresnel).add(strip)
   const source = createSource(maps.grain, maps.patches, bridgeMaterial)
   scene.add(source.group)
-  const film = createFilm()
+  const film = createFilm(maps.grainAt)
   const filmMaterial = new MeshBasicNodeMaterial()
   // The sheet refracts towards the slide. Use its actual moving normal
   // for both the reflected environment and the same light as in flight.
   const slideLight = mix(transmission, color(0x88a5a8), 0.35)
   const compression = uniform(0)
   const incomingLight = lens(positionWorld.sub(dropCenter).div(axes).normalize())
-  const sheetLight = mix(slideLight, reflection, bridgeFresnel)
+  // A shallow film transmits the damp mineral texture underneath it.
+  const stoneLight = mix(sample.mul(0.28), transmission, 0.18)
+  const sheetLight = mix(mix(slideLight, stoneLight, limestoneFilm), reflection, bridgeFresnel)
   filmMaterial.colorNode = mix(incomingLight, sheetLight, compression).add(glint(bridgeRay))
   const layer = new Mesh(film.geometry, filmMaterial)
-  layer.position.copy(landing.Glass)
   scene.add(layer)
 
   function placeDrop(surface: Surface, time: number, release: Release, wetting: Wetting) {
@@ -280,23 +286,29 @@ export function createScene() {
     const { horizontal, vertical, gap, speed } = pendant ?? sample(time)
     const halfWidth = pendant && pendant.depth < vertical ? pendant.neck : horizontal
     beadRadius.value = halfWidth
-    const age = Math.max(0, time - contact)
+    const age = Math.max(0, Math.round((time - contact) * 1e6) / 1e6)
+    const limestone = surface === 'Limestone'
+    limestoneFilm.value = limestone ? 1 : 0
+    const uptake = limestone && time >= contact ? limestoneDeposit(release, age) : undefined
     slide.visible = surface === 'Glass'
-    const incoming = { gap, speed, feed, width: 2 * halfWidth,
+    const incoming = { gap, speed, feed, uptake, width: 2 * halfWidth,
       height: pendant?.bottom ?? 2 * vertical,
       volume: feed?.airborne ?? 4 * Math.PI * horizontal ** 2 * vertical / 3 }
-    layer.visible = slide.visible && age > 0
+    layer.visible = (slide.visible || limestone) && age > 0
     if (layer.visible) {
-      const deposit = film.sample(release, age, wetting)
+      layer.position.copy(landing[surface])
+      const deposit = film.sample(release, age, limestone ? 'Limestone' : wetting, uptake?.retained ?? release.volume)
+      layer.visible = deposit.volume > 0
       drop.visible = false
       drop.scale.set(horizontal, vertical, horizontal)
       compression.value = deposit.compression
-      dropCenter.value.copy(landing.Glass)
+      dropCenter.value.copy(landing[surface])
       dropCenter.value.y += deposit.height / 2
       trackingCenter.copy(dropCenter.value)
       beadRadius.value = deposit.width / 2
       beadScaleY.value = Math.min(1, deposit.height * 2 / deposit.width)
       contactWeight.value = wetRadius.value = rippleStrength.value = 0
+      if (uptake) wetRadius.value = deposit.footprint * (0.54 + 0.17 * Math.sqrt(uptake.absorbed / release.volume))
       return { ...incoming, volume: 0, deposit }
     }
     const soaking = onStone && time >= contact
@@ -331,7 +343,7 @@ export function createScene() {
     rippleWidth.value = Math.max(1e-6, 0.004 * onset)
     rippleStrength.value = surface === 'Puddle' && time >= contact ? -0.105 / (1 + age * 3) : 0
     wetRadius.value = soaking ? (0.009 + 0.004 * Math.sqrt(progress)) * onset : 0
-    if (slide.visible && time >= contact) {
+    if ((slide.visible || limestone) && time >= contact) {
       return { ...incoming, volume: 0, deposit: { width: incoming.width, height: incoming.height,
         footprint: 0, volume: release.volume } }
     }

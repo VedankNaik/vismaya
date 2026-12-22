@@ -20,7 +20,8 @@ function fissure(ctx: CanvasRenderingContext2D, x: number, y: number, dx: number
 }
 
 // Layer the fine grain and coarser mineral patches once, outside the render loop.
-export function stoneTextures() {
+export const stoneFrequency = 2.4
+export function stoneTextures(impactX: number) {
   const resolution = 1024
   const stone = createCanvasContext(resolution)
   const weathering = createCanvasContext(resolution)
@@ -62,7 +63,18 @@ export function stoneTextures() {
   const grain = new CanvasTexture(stone.canvas)
   const patches = new CanvasTexture(weathering.canvas)
   grain.wrapS = grain.wrapT = patches.wrapS = patches.wrapT = MirroredRepeatWrapping
-  return { grain, patches }
+  // Keep a small patch around the landing in CPU memory. Texture V
+  // increases towards the top of the canvas. Sample in metres from impact.
+  const scale = resolution * stoneFrequency
+  const centre = resolution / 2 + impactX * scale
+  const left = Math.floor(centre) - 64
+  const local = stone.getImageData(left, resolution / 2 - 64, 128, 128)
+  function grainAt(x: number, z: number) {
+    const column = Math.floor(centre - left + x * scale)
+    const row = Math.floor(64 - z * scale)
+    return local.data[(row * local.width + column) * 4] / 255
+  }
+  return { grain, patches, grainAt }
 }
 
 // A soft canopy frames the patch of daylight reflected by the still water.
