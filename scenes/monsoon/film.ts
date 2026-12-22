@@ -2,6 +2,7 @@ import { SphereGeometry } from 'three/webgpu'
 import type { Release } from './formation'
 import { glassProfile, type Wetting } from './glass'
 import { limestoneImpact, limestoneProfile, pinnedEdge } from './limestone'
+import { smooth } from './spread'
 
 const rings = 64
 const sides = 96
@@ -15,22 +16,23 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
   const elevation = new Float64Array(rings + 1)
   const outlines = new WeakMap<Release, Float64Array>()
 
-  function sample(release: Release, age: number, wetting: Wetting | 'Limestone', retained: number) {
-    const { horizontal, vertical, speed } = release.sample(release.contact)
-    const { footprint, profile } = wetting === 'Limestone'
-      ? limestoneProfile(release, age) : glassProfile(release, age, wetting)
-    let edge
-    if (wetting === 'Limestone') {
-      edge = outlines.get(release)
-      if (!edge) {
-        edge = pinnedEdge(sides, limestoneImpact(release).maxWidth / 2, grainAt)
-        outlines.set(release, edge)
-      }
+  function surfaceProfile(release: Release, age: number, sample: Wetting | 'Limestone') {
+    if (sample !== 'Limestone') return { ...glassProfile(release, age, sample), edge: undefined }
+    let edge = outlines.get(release)
+    if (!edge) {
+      edge = pinnedEdge(sides, limestoneImpact(release).maxWidth / 2, grainAt)
+      outlines.set(release, edge)
     }
+    return { ...limestoneProfile(release, age), edge }
+  }
+
+  function sample(release: Release, age: number, surface: Wetting | 'Limestone', retained: number) {
+    const { horizontal, vertical, speed } = release.sample(release.contact)
+    const { footprint, profile, edge } = surfaceProfile(release, age, surface)
     const cut = Math.min(1, speed * age / vertical)
     const arc = Math.acos(cut - 1)
     const extension = footprint / 2 - horizontal * Math.sin(arc)
-    const flattened = cut * cut * (3 - 2 * cut)
+    const flattened = smooth(cut)
     let volume = 0
     let width = 0
     let height = 0

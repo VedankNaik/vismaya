@@ -11,6 +11,11 @@ function microlitres(volume: number) {
   return `${(volume * 1e9).toFixed(2)} µL`
 }
 
+function stoneVolume(volume = 0) {
+  const amount = volume * 1e9
+  return amount > 0 && amount < 0.001 ? '<0.001 µL' : `${amount.toFixed(3)} µL`
+}
+
 function millimetres(length?: number) {
   return length === undefined ? '—' : `${(length * 1000).toFixed(3)} mm`
 }
@@ -83,15 +88,15 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     document.querySelector<HTMLElement>('#rock')!.hidden = surface !== 'Stone' && !limestone
     stoneMeasurements.hidden = button('stone-peak').hidden = !limestone
     document.querySelector('#stone-validity')!.textContent = !limestone ? 'Choose Savonnières for uptake with the current release.'
-      : limestoneImpact(release).reference ? 'Calibrated spread · Approximated cap and uptake · Lee, 2 mm at 1 m/s'
+      : limestoneImpact(release).reference ? 'Lee, 2 mm at 1 m/s · Calibrated peak and pinning · Approximated early spread, recoil and uptake'
         : 'Experimental · Savonnières limestone only · No splash'
     if (limestone) {
       document.querySelector('#stone-phase')!.textContent = uptake?.phase ?? '—'
       document.querySelector('#contact-width')!.textContent = millimetres(deposit?.volume ? deposit.footprint : 0)
       document.querySelector('#cap-height')!.textContent = millimetres(deposit?.height)
-      document.querySelector('#on-stone')!.textContent = microlitres(deposit?.volume ?? 0)
-      document.querySelector('#absorbed')!.textContent = microlitres(uptake?.absorbed ?? 0)
-      document.querySelector('#ejected')!.textContent = microlitres(uptake?.ejected ?? 0)
+      document.querySelector('#on-stone')!.textContent = stoneVolume(deposit?.volume)
+      document.querySelector('#absorbed')!.textContent = stoneVolume(uptake?.absorbed)
+      document.querySelector('#ejected')!.textContent = stoneVolume(uptake?.ejected)
     }
     document.querySelector<HTMLElement>('#sample')!.hidden = surface !== 'Glass'
     if (surface === 'Glass') {

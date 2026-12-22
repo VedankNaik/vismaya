@@ -1,4 +1,5 @@
 import type { Release } from './formation'
+import { initialSpread, smooth } from './spread'
 
 // Lee, Figs. 10.3 and 11.1b. Scale the reference contact diameter with
 // We^1/4 and the spreading time with diameter / speed for other releases.
@@ -30,12 +31,10 @@ export function limestoneDeposit(release: Release, age: number) {
 // Blend to a rounded, pinned profile. The film normalizes its volume.
 export function limestoneProfile(release: Release, age: number) {
   const { timeToMax, maxWidth } = limestoneImpact(release)
-  const progress = Math.min(1, age / timeToMax)
-  const footprint = maxWidth * Math.sqrt(progress * (2 - progress))
+  const { progress, diameter: footprint } = initialSpread(age, timeToMax, maxWidth)
   const periodsAfterPeak = Math.max(0, age - timeToMax) / release.period
-  const t = Math.min(1, periodsAfterPeak)
-  const inward = t * t * (3 - 2 * t)
-  const spread = progress * progress * (3 - 2 * progress)
+  const inward = smooth(periodsAfterPeak)
+  const spread = smooth(progress)
   function profile(radius: number, cap: number) {
     const rim = Math.exp(-(((radius - 0.88 * (1 - inward)) / 0.15) ** 2))
     const sheet = (1 + 0.4 * rim) * Math.tanh(8 * cap)

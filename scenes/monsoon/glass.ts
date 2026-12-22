@@ -1,5 +1,6 @@
 import { density, tension } from './flight'
 import type { Release } from './formation'
+import { initialSpread, smooth } from './spread'
 
 export type Wetting = 'OTS' | 'Hydrophilic'
 
@@ -30,18 +31,14 @@ export function spreading(release: Release) {
 
 export function glassProfile(release: Release, age: number, wetting: Wetting) {
   const { maxWidth, timeToMax, restWidth, recoilTime } = spreading(release)
-  const progress = Math.min(1, age / timeToMax)
+  const { progress, diameter } = initialSpread(age, timeToMax, maxWidth)
   const elapsed = Math.max(0, age - timeToMax) / recoilTime
   // Damped capillary return with zero radial velocity at maximum width.
   const phase = Math.PI * elapsed
   const decay = 1.8
   const remaining = Math.exp(-decay * elapsed) * (Math.cos(phase) + decay / Math.PI * Math.sin(phase))
-  const footprint = age < timeToMax ? maxWidth * Math.sqrt(progress * (2 - progress))
-    : wetting === 'OTS' ? restWidth + (maxWidth - restWidth) * remaining : maxWidth
-  function smooth(x: number) {
-    const t = Math.min(1, x)
-    return t * t * (3 - 2 * t)
-  }
+  const footprint = age >= timeToMax && wetting === 'OTS'
+    ? restWidth + (maxWidth - restWidth) * remaining : diameter
   const rim = smooth(progress / 0.8) * (1 - smooth(elapsed / 0.6))
   function profile(r: number, cap: number) {
     const edge = Math.exp(-(((r - 0.91) / 0.085) ** 2))
