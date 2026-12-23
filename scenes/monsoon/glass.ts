@@ -2,7 +2,7 @@ import { density, tension } from './flight'
 import type { Release } from './formation'
 import { initialSpread, smooth } from './spread'
 
-export type Wetting = 'OTS' | 'Hydrophilic'
+export type Wetting = 'OTS' | 'Hydrophilic' | 'Glaco'
 
 // Gorin et al., Fig. 4b, smooth OTS glass. See research/monsoon/glass.md
 // for the fit and its limits. All times are relative to first contact.
@@ -37,7 +37,7 @@ export function glassProfile(release: Release, age: number, wetting: Wetting) {
   const phase = Math.PI * elapsed
   const decay = 1.8
   const remaining = Math.exp(-decay * elapsed) * (Math.cos(phase) + decay / Math.PI * Math.sin(phase))
-  const footprint = age >= timeToMax && wetting === 'OTS'
+  const footprint = age >= timeToMax && wetting !== 'Hydrophilic'
     ? restWidth + (maxWidth - restWidth) * remaining : diameter
   const rim = smooth(progress / 0.8) * (1 - smooth(elapsed / 0.6))
   function profile(r: number, cap: number) {

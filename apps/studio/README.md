@@ -6,6 +6,10 @@ Follow [one falling drop](https://github.com/VedankNaik/vismaya/issues/2) and wa
 
 From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen-lockfile` once. Then run `pnpm dev` to open the studio in your default browser. Keep the Vite terminal running during review.
 
+## Compare deposition and splash
+
+Choose **Glass** and **2.05 m/s comparison** in the inspector. Jump to contact, then step to +3 and +12 ms in **Surface-level**. Change **Glass finish** between 120 grit and Smooth without moving the clock. **Bead detail** changes tessellation. See the [breakup comparison](../../research/monsoon/splash.md) for secondary flights and water accounting.
+
 ## Watch the puddle refill
 
 Choose **Puddle**, open **Inspector**, select **4.7 mm drip** and enable **Model refill** at the default **3 mm** depth. Jump to **Contact**. Inspect the raised lip from **Surface-level** at +8 ms and follow the canopy in **Macro** at +38 ms. Repeat at **1.5 mm** to see the centre refill later. Switch to **Stone** for the same fall. See [Experiment E](../../research/monsoon/basin.md) for measurements and limits.

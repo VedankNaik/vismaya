@@ -79,17 +79,32 @@
             </div>
             <div id="sample" hidden>
               <form aria-label="Glass slide">
-                <strong>Experiment C · Smooth glass</strong>
+                <strong>Experiment C · Glass</strong>
+                <label>Glass finish
+                  <select id="finish"><option>Smooth</option><option>120 grit</option></select>
+                </label>
                 <label>Wetting
                   <select id="wetting">
                     <option value="OTS">OTS coated</option>
                     <option>Hydrophilic</option>
+                    <option>Glaco</option>
                   </select>
                 </label>
                 <p id="glass-validity"></p>
                 <button type="button" id="reference-drop">2.4 mm reference</button>
                 <button type="button" id="peak">Maximum spread</button>
+                <button type="button" id="breakup">2.05 m/s comparison</button>
+                <label>Bead detail
+                  <select id="bead-detail"><option>Full</option><option>Reduced</option></select>
+                </label>
               </form>
+              <dl aria-label="Breakup measurements">
+                <dt>Outcome</dt><dd id="outcome"></dd>
+                <dt>Flying beads</dt><dd id="flying"></dd>
+                <dt>Landed beads</dt><dd id="landed"></dd>
+                <dt>In flight</dt><dd id="in-flight"></dd>
+                <dt>Returned</dt><dd id="returned"></dd>
+              </dl>
               <dl aria-label="Glass measurements">
                 <dt>Liquid width</dt><dd id="liquid-width"></dd>
                 <dt>Liquid height</dt><dd id="liquid-height"></dd>
@@ -98,7 +113,7 @@
                 <dt>Max width</dt><dd id="maximum"></dd>
                 <dt>Time to max</dt><dd id="time-to-max"></dd>
               </dl>
-              <p>Gorin et al. Fig. 4b · 2.4 mm at 1.5 m/s on smooth OTS glass. About 6.75 mm at +3.3 ms and 3.8 mm at +10 ms. Roughness held fixed. No absorption or splash.</p>
+              <p>Gorin et al. Fig. 4b · Smooth OTS glass at 1.5 m/s. Quetzeri-Santiago et al. Fig. 1 · At 2.05 m/s compare Glaco on smooth and 120-grit glass. Other breakup predictions are experimental.</p>
             </div>
             <form id="feed" aria-label="Pendant drop">
               <strong>Experiment A · Pendant drop</strong>
@@ -145,7 +160,7 @@
                 <input id="size" type="number" min="1" max="8" step="0.1" required>
               </label>
               <label>Release height (mm)
-                <input id="height" type="number" min="10" max="200" step="0.0001" required>
+                <input id="height" type="number" min="10" max="230" step="0.0001" required>
               </label>
               <label>Release speed (m/s)
                 <input id="initial-speed" type="number" min="0" max="0.4" step="0.01" required>
@@ -158,10 +173,10 @@
               </label>
               <button type="submit">Apply release</button>
               <p id="range"></p>
-              <p>Timusk’s faucet · 4.7 ± 0.4 mm, about 0.3–0.4 m/s downward. Both presets start at rest. Try 1–8 mm across a 10–200 mm gap, 0–0.4 m/s and 0–5% initial stretch.</p>
+              <p>Timusk’s faucet · 4.7 ± 0.4 mm, about 0.3–0.4 m/s downward. Both presets start at rest. Try 1–8 mm across a 10–230 mm gap, 0–0.4 m/s and 0–5% initial stretch.</p>
               <p>The comparison with Timusk’s drop applies only when drag is on, the diameter is 4.3–5.1 mm, the release speed 0.30–0.40 m/s and the elongation 5%. It matches inputs, never validates, and is separate from the flight model above.</p>
               <p>Fresh water at 998 kg/m³, 0.0728 N/m and 1 mPa·s. Gravity 9.81 m/s². Drag uses a sphere in still air. No height is validated.</p>
-              <p>Flight measurements end at contact. The original stone and puddle previews are visual approximations. Incoming rain and splash are out of scope.</p>
+              <p>Flight measurements end at contact. The original stone and puddle previews are visual approximations. Splash is limited to the rough Glaco comparison.</p>
             </form>
           </details>
         </div>
