@@ -36,6 +36,7 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
     let volume = 0
     let width = 0
     let height = 0
+    let crest = 0
     for (let i = 0; i <= rings; i++) {
       const u = i / rings
       const angle = arc * u
@@ -47,7 +48,10 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
       const cap = Math.cos(angle) - Math.cos(arc)
       elevation[i] = vertical * profile(r, cap)
       width = Math.max(width, 2 * radius[i])
-      height = Math.max(height, elevation[i])
+      if (elevation[i] > height) {
+        height = elevation[i]
+        crest = radius[i]
+      }
       // Signed frusta also account for slopes that rise towards the rim.
       if (i) {
         const a = radius[i - 1], b = radius[i]
@@ -86,7 +90,7 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
     points.needsUpdate = true
     geometry.computeVertexNormals()
     geometry.computeBoundingSphere()
-    return { width, height: height * scale, footprint, compression: flattened, volume: meshVolume }
+    return { width, height: height * scale, crest, footprint, compression: flattened, volume: meshVolume }
   }
   return { geometry, sample }
 }

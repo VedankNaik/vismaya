@@ -9,6 +9,7 @@ import { prototypeRelease } from './flight'
 import type { Release } from './formation'
 import { createSource } from './source'
 import { createFilm } from './film'
+import { createBeads, glassBreakup } from './splash'
 import { basinImpact, createBasin, shoreline } from './basin'
 import { spreading, type Wetting } from './glass'
 import { limestoneDeposit, limestoneImpact } from './limestone'
@@ -277,7 +278,13 @@ export function createScene() {
   const layer = new Mesh(film.geometry, filmMaterial)
   scene.add(layer)
 
-  function placeDrop(surface: Surface, time: number, release: Release, wetting: Wetting, depth: number) {
+  const beads = createBeads(bridgeMaterial)
+  beads.group.position.copy(landing.Glass)
+  scene.add(beads.group)
+  function placeDrop(surface: Surface, time: number, release: Release,
+    { wetting, depth, rough, reduced, direction }: {
+      wetting: Wetting, depth: number, rough: boolean, reduced: boolean, direction: number
+    }) {
     const { sample, contact, formation } = release
     const onStone = surface === 'Stone'
     targetHeight.value = landing[surface].y
@@ -302,13 +309,16 @@ export function createScene() {
       amplitude: age > 0 ? pool.update(impact) : 0 }
     bed.value = basin ? -depth : -stoneHeight
     water.geometry = basin && age > 0 ? pool.geometry : calm
-    const incoming = { gap, speed, feed, uptake, basin, width: 2 * halfWidth,
+    const breakup = slide.visible ? glassBreakup(release, wetting, rough, age, direction,
+      (t, volume) => film.sample(release, t, wetting, volume)) : undefined
+    beads.update(breakup, reduced)
+    const incoming = { gap, speed, feed, uptake, basin, breakup, width: 2 * halfWidth,
       height: pendant?.bottom ?? 2 * vertical,
       volume: feed?.airborne ?? 4 * Math.PI * horizontal ** 2 * vertical / 3 }
     layer.visible = (slide.visible || limestone) && age > 0
     if (layer.visible) {
       layer.position.copy(landing[surface])
-      const deposit = film.sample(release, age, limestone ? 'Limestone' : wetting, uptake?.retained ?? release.volume)
+      const deposit = film.sample(release, age, limestone ? 'Limestone' : wetting, uptake?.retained ?? breakup?.parent ?? release.volume)
       layer.visible = deposit.volume > 0
       drop.visible = false
       drop.scale.set(horizontal, vertical, horizontal)

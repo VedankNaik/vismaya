@@ -48,6 +48,9 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   const drag = document.querySelector<HTMLInputElement>('#drag')!
   const source = document.querySelector<HTMLSelectElement>('#source')!
   const wetting = document.querySelector<HTMLSelectElement>('#wetting')!
+  const finish = document.querySelector<HTMLSelectElement>('#finish')!
+  const detail = document.querySelector<HTMLSelectElement>('#bead-detail')!
+  const direction = document.querySelector<HTMLSelectElement>('#direction')!
   const stoneSample = document.querySelector<HTMLSelectElement>('#stone-sample')!
   const depth = document.querySelector<HTMLSelectElement>('#depth')!
   const refill = document.querySelector<HTMLInputElement>('#refill-enabled')!
@@ -73,8 +76,11 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     playing = run && timeUs < end
     if (!playing) start = undefined
     depth.disabled = !refill.checked
-    const drop = placeDrop(surface, timeUs / perSecond, release, wetting.value as Wetting,
-      refill.checked ? Number(depth.value) / 1000 : 0)
+    const drop = placeDrop(surface, timeUs / perSecond, release, {
+      wetting: wetting.value as Wetting, depth: refill.checked ? Number(depth.value) / 1000 : 0,
+      rough: finish.value === '120 grit', reduced: detail.value === 'Reduced',
+      direction: Number(direction.value) * Math.PI / 180,
+    })
     gap.textContent = millimetres(drop.gap)
     velocityLabel.textContent = timeUs >= contactUs ? 'Impact speed' : 'Speed'
     velocity.textContent = `${drop.speed.toFixed(4)} m/s`
@@ -118,18 +124,26 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
       document.querySelector('#ejected')!.textContent = preciseVolume(uptake?.ejected)
     }
     document.querySelector<HTMLElement>('#sample')!.hidden = surface !== 'Glass'
-    if (surface === 'Glass') {
+    if (drop.breakup) {
+      const { outcome, reference: matched, flying, landed, inFlight, returned, attached } = drop.breakup
+      document.querySelector('#outcome')!.textContent = outcome
+      document.querySelector('#flying')!.textContent = String(flying)
+      document.querySelector('#lowest')!.textContent = millimetres(drop.breakup.lowest)
+      document.querySelector('#landed')!.textContent = String(landed)
+      document.querySelector('#in-flight')!.textContent = preciseVolume(inFlight)
+      document.querySelector('#returned')!.textContent = preciseVolume(returned)
       const { maxWidth, timeToMax, reference } = spreading(release)
-      const calibrated = wetting.value === 'OTS' && reference && timeUs - contactUs <= 15_000
+      const calibrated = finish.value === 'Smooth' && wetting.value === 'OTS' && reference && timeUs - contactUs <= 15_000
       document.querySelector('#glass-validity')!.textContent = calibrated
         ? 'Calibrated width through +15 ms · Approximated height'
-        : 'Experimental width · Approximated height'
+        : matched ? 'Calibrated splash/no splash · Experimental shape and timing' : 'Experimental width and outcome · Approximated height'
       document.querySelector('#maximum')!.textContent = millimetres(maxWidth)
       document.querySelector('#time-to-max')!.textContent = milliseconds(timeToMax * perSecond)
       document.querySelector('#liquid-width')!.textContent = millimetres(deposit?.width)
       document.querySelector('#liquid-height')!.textContent = millimetres(deposit?.height)
       document.querySelector('#footprint')!.textContent = millimetres(deposit?.footprint)
-      document.querySelector('#deposited')!.textContent = microlitres(deposit?.volume ?? 0)
+      const onGlass = (deposit?.volume ?? 0) + returned + attached
+      document.querySelector('#deposited')!.textContent = onGlass >= 1e-9 ? microlitres(onGlass) : preciseVolume(onGlass)
     }
     airborne.textContent = !feed && !deposit && !basin && timeUs > contactUs ? '—' : microlitres(drop.volume)
     target.textContent = surface
@@ -194,10 +208,16 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   button('stone-peak').onclick = () => show(contactUs + Math.round(limestoneImpact(release).timeToMax * perSecond))
   stoneSample.onchange = () => button('stone').click()
   button('reference-drop').onclick = () => {
+    finish.value = 'Smooth'
     wetting.value = 'OTS'
     setRelease(prescribedRelease(0.0024, 0.118927))
   }
-  wetting.onchange = () => show(timeUs)
+  button('breakup').onclick = () => {
+    finish.value = '120 grit'
+    wetting.value = 'Glaco'
+    setRelease(prescribedRelease(0.0024, 0.2278866))
+  }
+  direction.onchange = detail.onchange = wetting.onchange = finish.onchange = () => show(timeUs)
   refill.onchange = depth.onchange = () => show(0)
   button('cancel-feed').onclick = () => setRelease(prescribed)
   document.querySelector<HTMLFormElement>('#feed')!.onsubmit = event => {
@@ -224,6 +244,9 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   }
   button('reset').onclick = () => {
     document.querySelector<HTMLFormElement>('#feed')!.reset()
+    detail.value = 'Full'
+    direction.value = '0'
+    finish.value = 'Smooth'
     wetting.value = 'OTS'
     speed.selectedIndex = 0
     interval.selectedIndex = 0

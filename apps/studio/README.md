@@ -6,6 +6,10 @@ Follow [one falling drop](https://github.com/VedankNaik/vismaya/issues/2) and wa
 
 From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen-lockfile` once. Then run `pnpm dev` to open the studio in your default browser. Keep the Vite terminal running during review.
 
+## Compare deposition and splash
+
+Choose **Glass** and **2.05 m/s comparison** in the inspector. Jump to contact, then step to +3 and +12 ms in **Surface-level**. Change **Glass finish** between 120 grit and Smooth without moving the clock. **Bead detail** changes tessellation. See the [breakup comparison](../../research/monsoon/splash.md) for secondary flights and water accounting.
+
 ## Watch the puddle refill
 
 Choose **Puddle**, open **Inspector**, select **4.7 mm drip** and enable **Model refill** at the default **3 mm** depth. Jump to **Contact**. Inspect the raised lip from **Surface-level** at +8 ms and follow the canopy in **Macro** at +38 ms. Repeat at **1.5 mm** to see the centre refill later. Switch to **Stone** for the same fall. See [Experiment E](../../research/monsoon/basin.md) for measurements and limits.
@@ -40,7 +44,7 @@ See the [Experiment A measurements, assumptions and photographic comparison](../
 ## Repeat a fall
 
 1. Choose **Stone**, **Puddle** or **Glass** in the bottom playback bar to restart the selected experiment above that surface.
-2. Open **Inspector**. Both presets start from rest with a 110.3625 mm gap between the lowest point and the target. **4.7 mm drip** starts 5% taller than its equivalent sphere, with still-air drag. **8 mm original** preserves the spherical gravity-only comparison. Edit diameter (1–8 mm), gap (10–200 mm), downward speed (0–0.4 m/s), initial elongation (0–5%) and drag, then press **Apply release**. This pauses at release. Changing surfaces keeps the applied conditions.
+2. Open **Inspector**. Both presets start from rest with a 110.3625 mm gap between the lowest point and the target. **4.7 mm drip** starts 5% taller than its equivalent sphere, with still-air drag. **8 mm original** preserves the spherical gravity-only comparison. Edit diameter (1–8 mm), gap (10–230 mm), downward speed (0–0.4 m/s), initial elongation (0–5%) and drag, then press **Apply release**. This pauses at release. Changing surfaces keeps the applied conditions.
 3. Choose **Speed** (1×, 1/4×, 1/16×, 1/100×, 1/500× or 1/1000×). **Play** starts or resumes the fall. Pause at any point. Playback holds 100 ms after contact on the original stone preview, at depletion on limestone and 250 ms after contact on water. **Replay** repeats the selected fall.
 4. The clock beside the slider shows elapsed scene time. **Contact** shows the signed time from first contact. Press it to pause at contact (150.414 ms for the drip, 150.000 ms for the original). Select **Step** (10, 1, 0.5, 0.1 or 0.05 ms) independently of speed. Step backward once at 0.05 ms to see dry stone or still water. Step forward twice to compare contact and the next instant. The slider arrow keys use the same interval. Drag to seek or use Home and End to reach either endpoint.
 5. **Reset** restores the 8 mm original, stone, 1×, 10 ms steps and scene time zero. The view selection and lighting stay as chosen. Each run starts with seed 1, still air and no earlier contacts.
