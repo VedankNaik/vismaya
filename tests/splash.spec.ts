@@ -30,6 +30,7 @@ test('beads debit the film, travel above the slide and settle identically at red
   for (const detail of ['Full', 'Reduced']) {
     await page.getByLabel('Bead detail').selectOption(detail)
     const samples = []
+    let airborneCount = 0
     for (const ms of [2, 2.5, 3, 5, 12, 25, 45]) {
       await seek(ms)
       const airborne = await reading(page, 'In flight')
@@ -37,8 +38,13 @@ test('beads debit the film, travel above the slide and settle identically at red
       const retained = await reading(page, 'On glass')
       expect(Math.abs(retained + airborne - input) / input).toBeLessThan(0.01)
       const count = await reading(page, 'Flying beads')
+      if (ms === 3) {
+        expect(count).toBe(7)
+        expect(await reading(page, 'Lowest bead')).toBeGreaterThan(await reading(page, 'Liquid height'))
+      }
       samples.push([airborne, landed, retained, count])
       if (ms === 12) {
+        airborneCount = count
         expect(airborne).toBeGreaterThan(0.1)
         expect(count).toBeGreaterThan(3)
         const flight = await capture()
@@ -54,12 +60,38 @@ test('beads debit the film, travel above the slide and settle identically at red
       }
       if (ms === 45) {
         expect(airborne).toBe(0)
-        expect(landed).toBe(samples[4][3])
+        expect(landed).toBe(airborneCount)
       }
     }
     if (previous) expect(samples).toEqual(previous)
     previous = samples
   }
+})
+
+test('roughness orientation changes the spray and reset reproduces the original flight', async ({ page }) => {
+  const contact = await comparison(page)
+  await page.getByLabel('Inspection view').selectOption('Top-down')
+  const capture = async () => PNG.sync.read(await page.screenshot({
+    clip: { x: 340, y: 90, width: 600, height: 500 },
+  }))
+  const slider = page.getByRole('slider')
+  await slider.fill(String(contact + 12000))
+  const first = await capture()
+  function changed(frame: PNG) {
+    let pixels = 0
+    for (let i = 1; i < first.data.length; i += 4) {
+      if (Math.abs(first.data[i] - frame.data[i]) > 15) pixels++
+    }
+    return pixels
+  }
+  await page.getByLabel('Grain direction').selectOption('45')
+  expect(changed(await capture())).toBeGreaterThan(60)
+  await button(page, 'Reset').click()
+  await button(page, 'Glass').click()
+  expect(changed(await capture())).toBeGreaterThan(60)
+  await button(page, '2.05 m/s comparison').click()
+  await slider.fill(String(contact + 12000))
+  expect(changed(await capture())).toBeLessThan(10)
 })
 
 test('the eight-bead limit survives seeking, reapplication and reset', async ({ page }) => {

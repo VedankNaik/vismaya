@@ -282,7 +282,9 @@ export function createScene() {
   beads.group.position.copy(landing.Glass)
   scene.add(beads.group)
   function placeDrop(surface: Surface, time: number, release: Release,
-    { wetting, depth, rough, reduced }: { wetting: Wetting, depth: number, rough: boolean, reduced: boolean }) {
+    { wetting, depth, rough, reduced, direction }: {
+      wetting: Wetting, depth: number, rough: boolean, reduced: boolean, direction: number
+    }) {
     const { sample, contact, formation } = release
     const onStone = surface === 'Stone'
     targetHeight.value = landing[surface].y
@@ -307,7 +309,8 @@ export function createScene() {
       amplitude: age > 0 ? pool.update(impact) : 0 }
     bed.value = basin ? -depth : -stoneHeight
     water.geometry = basin && age > 0 ? pool.geometry : calm
-    const breakup = slide.visible ? glassBreakup(release, wetting, rough, age) : undefined
+    const breakup = slide.visible ? glassBreakup(release, wetting, rough, age, direction,
+      (t, volume) => film.sample(release, t, wetting, volume)) : undefined
     beads.update(breakup, reduced)
     const incoming = { gap, speed, feed, uptake, basin, breakup, width: 2 * halfWidth,
       height: pendant?.bottom ?? 2 * vertical,

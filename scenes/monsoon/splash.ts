@@ -1,4 +1,4 @@
-import { density, gravity, tension } from './flight'
+import { gravity } from './flight'
 import type { Release } from './formation'
 import { spreading, type Wetting } from './glass'
 import { smooth } from './spread'
@@ -6,41 +6,59 @@ import { Group, Mesh, SphereGeometry, type Material } from 'three/webgpu'
 
 export const beadLimit = 8
 
+type Rim = { height: number, crest: number }
+const launches = new WeakMap<Release, Rim[]>()
+
 // Quetzeri-Santiago et al. Fig. 1 constrains the outcome at one speed.
 // Use a narrow diameter band and label the threshold and timing estimates.
-export function glassBreakup(release: Release, wetting: Wetting, rough: boolean, age: number) {
-  const { speed } = release.sample(release.contact)
+export function glassBreakup(release: Release, wetting: Wetting, rough: boolean, age: number,
+  direction: number, rimAt: (time: number, volume: number) => Rim) {
+  const { speed, weber, timeToMax } = spreading(release)
   const { diameter, volume } = release
-  const weber = density * speed ** 2 * diameter / tension
   const repellent = wetting === 'Glaco'
   const eligible = repellent && rough && diameter >= 0.002 && diameter <= 0.003
   const count = eligible && weber >= 120 ? Math.min(beadLimit, 3 + Math.floor((weber - 120) / 4)) : 0
   const outcome = count ? 'Ejection' : repellent && weber >= 60 ? 'Attached rim' : 'Deposition'
   const reference = repellent && diameter === 0.0024 && Math.abs(speed - 2.05) < 0.00005
-  const { maxWidth, timeToMax } = spreading(release)
+  const pinch = (i: number) => timeToMax * (0.78 + 0.03 * i)
+  const size = (i: number) => diameter * (0.071 + 0.006 * (i * 5 % 4))
+  const growth = (t: number) => smooth(1 + t / (0.12 * timeToMax))
+  const sphere = (radius: number) => 4 * Math.PI * radius ** 3 / 3
+  // Cache each point of departure from the volume-corrected film once.
+  let rims = launches.get(release)
+  if (count && !rims) {
+    rims = Array.from({ length: count }, (_, i) => {
+      let retained = volume
+      for (let j = 0; j < count; j++) retained -= sphere(size(j) * growth(pinch(i) - pinch(j)))
+      return rimAt(pinch(i), retained)
+    })
+    launches.set(release, rims)
+  }
   let flying = 0
   let landed = 0
   let inFlight = 0
   let returned = 0
   let attached = 0
+  let lowest = Infinity
   const beads = []
   for (let i = 0; i < count; i++) {
-    const separation = timeToMax * (0.78 + 0.03 * i)
-    const t = age - separation
-    const rise = speed * (0.053 + 0.006 * (i * 3 % 7))
-    const duration = 2 * rise / gravity
-    const elapsed = Math.max(0, Math.min(t, duration))
-    const angle = 0.27 + i * 2.4 + 0.17 * Math.sin(i * 7)
-    const radius = diameter * (0.071 + 0.006 * (i * 5 % 4))
-    const water = 4 * Math.PI * radius ** 3 / 3
-    const distance = maxWidth * 0.46 + speed * (0.12 + 0.017 * (i % 3)) * elapsed
-    const gap = Math.max(0, elapsed * (rise - gravity * elapsed / 2))
-    const forming = smooth(1 + t / (0.12 * timeToMax))
+    const t = age - pinch(i)
+    const forming = growth(t)
     if (!forming) continue
+    const { height, crest } = rims![i]
+    const rise = speed * (0.053 + 0.006 * (i * 3 % 7))
+    const duration = (rise + Math.sqrt(rise ** 2 + 2 * gravity * height)) / gravity
+    const elapsed = Math.max(0, Math.min(t, duration))
+    const angle = 0.27 + i * 2.4 + 0.17 * Math.sin(i * 7) + direction
+    const radius = size(i)
+    const water = sphere(radius)
+    const distance = crest + speed * (0.12 + 0.017 * (i % 3)) * elapsed
+    const gap = Math.max(0, height * forming + elapsed * (rise - gravity * elapsed / 2))
     if (t < 0) {
       attached += water * forming ** 3
     } else if (t < duration) {
       flying++
+      lowest = Math.min(lowest, gap)
       inFlight += water
     } else {
       landed++
@@ -48,7 +66,7 @@ export function glassBreakup(release: Release, wetting: Wetting, rough: boolean,
     }
     beads.push({ radius: radius * forming, gap, distance, angle, settle: smooth((t - duration) / 0.001) })
   }
-  return { outcome, reference, flying, landed, inFlight, returned, attached, beads,
+  return { outcome, reference, flying, landed, inFlight, returned, attached, beads, lowest: flying ? lowest : undefined,
     parent: volume - returned - inFlight - attached }
 }
 

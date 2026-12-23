@@ -8,19 +8,23 @@
 
 **Experimental** elsewhere. On Glaco, We ≥ 60 selects a raised attached rim. On 120-grit Glaco only, for 2–3 mm drops at We ≥ 120, model ejection. Lower energy and other treatments default to deposition. The non-ejecting states can still show a raised edge during spreading. The OTS width law supplies a proxy for coated recoil. Roughness changes the breakup decision, with no microscopic surface rendering. No inference about splash on limestone or in standing water. These glass landings cannot generate puddle ripples.
 
-Pinch off 3–8 beads between 0.78 and 0.99 times the spread time. Draw their water from the film over the preceding 0.12 spread times. The representing spheres grow into the attached rim. Ignore overlap in the optical transition. After separation use gravity and constant horizontal velocity with staggered azimuth, size and launch speed. Each bead hits the same slide at twice the vertical launch speed divided by gravity. Flatten its lower hemisphere into the glass over 1 ms, widening the visible base to preserve volume. All water stays resolved at the count limit. There is no satellite cascade, drag on these short arcs or secondary absorption.
+Pinch off 3–8 beads between 0.78 and 0.99 times the spread time. Draw their water from the film over the preceding 0.12 spread times. The representing spheres grow into the attached rim. Ignore overlap in the optical transition. After separation use gravity and constant horizontal velocity with staggered azimuth, size and launch speed. Launch each lower pole from its own rim peak on the volume-corrected film. Solve the positive root of height + vertical speed × time − g × time² / 2 = 0 for the slide crossing. Grain direction rotates the irregular spray by 45° for an asymmetric comparison. The azimuths are estimates. Flatten its lower hemisphere into the glass over 1 ms, widening the visible base to preserve volume. All water stays resolved at the count limit. There is no satellite cascade, drag on these short arcs or secondary absorption.
 
 | Time since contact | Flying | Landed | In flight | On glass including landed |
 | --- | ---: | ---: | ---: | ---: |
 | 2 ms | 0 | 0 | 0 µL | 7.23 µL |
 | 2.5 ms | 3 | 0 | 0.080 µL | 7.15 µL |
 | 3–12 ms | 7 | 0 | 0.201 µL | 7.03 µL |
-| 25 ms | 6 | 1 | 0.181 µL | 7.05 µL |
+| 25 ms | 7 | 0 | 0.201 µL | 7.03 µL |
 | 45 ms | 0 | 7 | 0 µL | 7.23 µL |
 
 At most 0.12% short of 7.238 µL at these samples including mesh and display rounding. Returned is a subset of On glass. Airborne volume tracks only the incoming drop. Timing and height errors against measured breakup are unknown. Count, sizes, asymmetry and separation times are estimates.
 
 ## Local review
+
+Performance baseline `e38e9c2`, seed 1, still air. The height limit is now 230 mm to accommodate the matched approach. At that limit a 1 mm drop from rest with drag reaches contact at 226.341 ms within the 250 ms budget.
+
+**Review correction.** The first launch placed the beads inside the rim. The corrected launch puts the lowest bead bottom at 0.420 mm at +3 ms, just above the raised sheet. The table and stills reflect the correction. Resetting during flight and repeating the comparison restores the same overhead pattern.
 
 **Functional.** [Playwright](../../tests/splash.spec.ts) compares the treatments and rendered beads, checks balance and repeatability with both detail settings, seeks before contact and resets.
 

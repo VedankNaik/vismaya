@@ -94,6 +94,9 @@
                 <button type="button" id="reference-drop">2.4 mm reference</button>
                 <button type="button" id="peak">Maximum spread</button>
                 <button type="button" id="breakup">2.05 m/s comparison</button>
+                <label>Grain direction
+                  <select id="direction"><option value="0">0°</option><option value="45">45°</option></select>
+                </label>
                 <label>Bead detail
                   <select id="bead-detail"><option>Full</option><option>Reduced</option></select>
                 </label>
@@ -101,6 +104,7 @@
               <dl aria-label="Breakup measurements">
                 <dt>Outcome</dt><dd id="outcome"></dd>
                 <dt>Flying beads</dt><dd id="flying"></dd>
+                <dt>Lowest bead</dt><dd id="lowest"></dd>
                 <dt>Landed beads</dt><dd id="landed"></dd>
                 <dt>In flight</dt><dd id="in-flight"></dd>
                 <dt>Returned</dt><dd id="returned"></dd>
