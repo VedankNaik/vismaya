@@ -6,6 +6,14 @@ Follow [one falling drop](https://github.com/VedankNaik/vismaya/issues/2) and wa
 
 From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen-lockfile` once. Then run `pnpm dev` to open the studio in your default browser. Keep the Vite terminal running during review.
 
+## Reopen a local experiment
+
+Open **Inspector** and click **Save experiment**. The JSON records the last applied inputs and the displayed frame. Edit fields and press **Apply release** or **Start feed** first if those changes should be included. Choose **Load JSON** to restore the paused frame, including a manually orbited or flown camera. The file stays on the device. Unsupported versions, out-of-range settings, times beyond the run and files larger than 16 KiB leave the current experiment intact.
+
+For a matched pair, use a clean checkout, restart the studio after changing revisions and keep the viewport and backend fixed. At 1280 × 720, select Puddle, 4.7 mm drip, Model refill and 1.5 mm. Pick Macro, jump to Contact and step forward three times at 10 ms. Save at 180.414 ms. Capture the local frame, press Reset, load the JSON and compare the canopy around the same centre. Seek to −6 ms and play through refill at 1× and 1/16×. See [the browser checks](../../tests/experiment.spec.ts) for this comparison and stone recoil.
+
+Version 1 uses model `monsoon-single-drop-1`, seed 1, room-temperature water and still air. It stores SI release inputs, feed rate in m³/s, depth in mm, grain direction in degrees, microsecond time and step, speed divisor, camera position and orientation, lighting, lens and bead detail. The revision identifies Git HEAD at server start or build, or `unknown` outside a checkout. It excludes uncommitted changes. The local backend and window size remain device settings. Timed weather and showers are outside this format.
+
 ## Compare deposition and splash
 
 Choose **Glass** and **2.05 m/s comparison** in the inspector. Jump to contact, then step to +3 and +12 ms in **Surface-level**. Change **Glass finish** between 120 grit and Smooth without moving the clock. **Bead detail** changes tessellation. See the [breakup comparison](../../research/monsoon/splash.md) for secondary flights and water accounting.

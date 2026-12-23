@@ -178,5 +178,28 @@ export function setupCamera(
     release = next
     resize()
   }
-  return { resize, fly, updateForSample, updateScale }
+  function snapshot() {
+    return {
+      preset: preset ?? null, position: camera.position.toArray(), quaternion: camera.quaternion.toArray(),
+      fov: camera.fov, zoom: camera.zoom, laboratory: lab.ariaPressed === 'true', flying,
+      tracking: !!trackingOffset, sourceView, fitPath, closeUp: closeUp ?? null,
+    }
+  }
+
+  function restore(view: ReturnType<typeof snapshot>) {
+    drag = undefined
+    setMode(view.flying)
+    if (view.laboratory !== (lab.ariaPressed === 'true')) lab.click()
+    markPreset(view.preset ?? undefined)
+    closeUp = view.closeUp ?? undefined
+    sourceView = view.sourceView
+    fitPath = view.fitPath
+    camera.position.fromArray(view.position)
+    camera.quaternion.fromArray(view.quaternion)
+    camera.zoom = view.zoom
+    camera.updateProjectionMatrix()
+    trackingOffset = view.tracking ? camera.position.clone().sub(dropCenter) : undefined
+    redraw()
+  }
+  return { resize, fly, updateForSample, updateScale, snapshot, restore }
 }
