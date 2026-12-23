@@ -24,14 +24,6 @@
           </div>
           <details hidden>
             <summary>Inspector</summary>
-            <form aria-label="Local experiment" id="experiment">
-              <div class="switch">
-                <button type="button" id="save">Save experiment</button>
-                <button type="button" id="load">Load JSON</button>
-              </div>
-              <input type="file" id="file" aria-label="Load experiment" accept=".json,application/json" hidden>
-              <p id="message" role="status"></p>
-            </form>
             <dl aria-label="Drop measurements">
               <dt>Equivalent diameter</dt><dd id="diameter"></dd>
               <dt>Gap</dt><dd id="gap"></dd>
@@ -40,6 +32,14 @@
               <dt id="volume-label">Initial volume</dt><dd id="volume"></dd>
               <dt id="mass-label">Initial mass</dt><dd id="mass"></dd>
             </dl>
+            <form aria-label="Local experiment" id="experiment">
+              <div class="switch">
+                <button type="button" id="save">Save experiment</button>
+                <button type="button" id="load">Load JSON</button>
+              </div>
+              <input type="file" id="file" aria-label="Load experiment" accept=".json,application/json" hidden>
+              <p id="message" role="status"></p>
+            </form>
             <div id="rock" hidden>
               <form aria-label="Porous stone">
                 <strong>Experiment D · Porous stone</strong>
