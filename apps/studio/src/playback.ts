@@ -88,7 +88,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     document.querySelector<HTMLElement>('#rock')!.hidden = surface !== 'Stone' && !limestone
     stoneMeasurements.hidden = button('stone-peak').hidden = !limestone
     document.querySelector('#stone-validity')!.textContent = !limestone ? 'Choose Savonnières for uptake with the current release.'
-      : limestoneImpact(release).reference ? 'Lee, 2 mm at 1 m/s · Calibrated peak and pinning · Approximated early spread, recoil and uptake'
+      : limestoneImpact(release).reference ? 'Lee, 2 mm at 1 m/s · Calibrated peak and pinning · Approximated early spread, height, recoil and uptake'
         : 'Experimental · Savonnières limestone only · No splash'
     if (limestone) {
       document.querySelector('#stone-phase')!.textContent = uptake?.phase ?? '—'
