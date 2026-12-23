@@ -95,6 +95,9 @@ details[open] summary { position: sticky; top: 0; background: #122328 }
 }
 form { margin: 0 12px 12px; max-width: 222px; border-top: 1px solid #ffffff38; padding-top: 10px }
 form .switch { margin: 8px 0 }
+#experiment { border: 0; padding-top: 0; margin-bottom: 0 }
+#experiment button { white-space: nowrap }
+#message:empty { display: none }
 form strong { display: block; margin-bottom: 8px; color: #b6efdf }
 :is(#sample, #rock) button { background: #ffffff12; width: 100%; margin-top: 5px }
 :is(#sample, #rock) button:hover { background: #ffffff27 }

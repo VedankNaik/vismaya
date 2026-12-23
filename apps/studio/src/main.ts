@@ -18,7 +18,7 @@ async function start() {
     controls.updateForSample(surface, release)
     dirty = true
     return measurements
-  })
+  }, controls)
   function resize() {
     const { clientWidth: width, clientHeight: height } = canvas
     dirty = true

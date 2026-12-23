@@ -1,5 +1,7 @@
 import { pendantRelease, prescribedRelease, prototypeRelease, duration, spreading, limestoneImpact,
   type createScene, type Surface, type Release, type Source, type Wetting } from '@vismaya/monsoon'
+import { setupExperiments } from './experiment'
+import type { setupCamera } from './camera'
 
 // Integer microseconds keep even the smallest step reversible across contact.
 const perSecond = 1_000_000
@@ -22,7 +24,7 @@ function millimetres(length?: number) {
 
 const surfaces = ['Stone', 'Puddle', 'Glass'] as const
 
-export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDrop']) {
+export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDrop'], camera: ReturnType<typeof setupCamera>) {
   const button = (id: string) => document.querySelector<HTMLButtonElement>('#' + id)!
   const play = button('play')
   const step = button('step')
@@ -270,6 +272,35 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   back.onclick = () => show(timeUs - Number(interval.value))
   step.onclick = () => show(timeUs + Number(interval.value))
   play.onclick = () => show(step.disabled ? 0 : timeUs, !playing)
+  setupExperiments(() => ({
+    surface, timeUs, stepUs: Number(interval.value), speedDivisor: Number(speed.value),
+    camera: camera.snapshot(), profile: detail.value === 'Reduced' ? 'Reduced' : 'Full',
+    material: { wetting: wetting.value as Wetting, finish: finish.value, direction: Number(direction.value),
+      refill: refill.checked, depthMm: Number(depth.value), stone: stoneSample.value },
+    release: { diameter: prescribed.diameter, height: prescribed.height, initialSpeed: prescribed.initialSpeed,
+      elongation: prescribed.elongation, drag: prescribed.drag },
+    feed: release.formation ? { source: release.formation.source, rate: release.formation.rate } : null,
+  }), (data, fall, active) => {
+    surface = data.surface
+    const material = data.material
+    wetting.value = material.wetting
+    finish.value = material.finish
+    direction.value = String(material.direction)
+    stoneSample.value = material.stone
+    refill.checked = material.refill
+    depth.value = String(material.depthMm)
+    detail.value = data.profile
+    interval.value = String(data.stepUs)
+    speed.value = String(data.speedDivisor)
+    setRelease(fall)
+    if (data.feed) {
+      source.value = data.feed.source
+      rate.valueAsNumber = Math.round(data.feed.rate * 1e9)
+      setRelease(active)
+    }
+    show(data.timeUs)
+    camera.restore(data.camera)
+  })
   setRelease(prototypeRelease)
   document.querySelector('section')!.hidden = false
   document.querySelector('details')!.hidden = false
