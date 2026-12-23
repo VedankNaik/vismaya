@@ -1,6 +1,6 @@
 # Experiment E · Shallow standing water
 
-[Issue #17](https://github.com/VedankNaik/vismaya/issues/17). In the local studio select Puddle, open Inspector, choose the 4.7 mm drip and set Basin depth to 3 mm. Repeat at 1.5 mm. Each choice starts a fresh run. Original preview retains the earlier flat comparison. Switch to Stone to repeat the same approach.
+[Issue #17](https://github.com/VedankNaik/vismaya/issues/17). In the local studio select Puddle, open Inspector, choose the 4.7 mm drip and enable Model refill at 3 mm. Repeat at 1.5 mm. Each choice starts a fresh run. Original preview retains the earlier flat comparison. Switch to Stone to repeat the same approach.
 
 ## Physical comparison
 
@@ -23,4 +23,6 @@ Use the [finite-depth dispersion relation](single-drop.md#shallow-water) for 8, 
 
 **Visual.** At 1280 × 720 compare Surface-level, Macro and Top-down on mute at −1, 0, +1, +3, +8, +20, +28, +38, +50 and +100 ms. The near lip hides the bottom in profile. Overhead, the bright inner edge surrounds a dark centre. The late wave is faint against open sky. Macro shows the canopy bending at different radii and clearing behind the wave. The shape remains circular away from shore. Small bright edge pixels vary around the lip. Creator review remains open.
 
-**Work.** One radial profile sampled at 256 radii, 160 sectors, three wavelengths and no accumulated history. No asynchronous work or automatic quality change. See the [development laptop review](https://github.com/VedankNaik/vismaya/issues/20) for performance.
+The browser checks travel between +8 and +28 ms using the displayed radius of the 12 mm component, before it reaches the bank. This is an internal check. Wave amplitude samples the largest absolute elevation beyond 1.35 rim radii along the open side. It falls by more than half between +38 and +250 ms at 3 mm.
+
+**Performance.** At `fe57a90` on Windows, Iris Xe, headless Chrome 159 WebGPU, 1280 × 720, Macro at 3 mm, begin 10 ms before contact. Muted playback at 1× skipped most of the impact. At 1/16× the inspector reported 24.6 ms at +21 ms. At 1/100× with screenshots during playback, it reported 38.1–44.4 ms between +12 and +44 ms, above the 33.3 ms target. These individual samples include scheduling and capture load. One radial profile sampled at 256 radii, 160 sectors, three wavelengths and no accumulated history. No asynchronous work or automatic quality change. See the [development laptop review](https://github.com/VedankNaik/vismaya/issues/20) for the fallback comparison.

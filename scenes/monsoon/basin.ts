@@ -48,7 +48,9 @@ export function basinImpact(release: Release, depth: number, age: number) {
     }
     return height
   }
-  return { cavity, rim, radius, rebound, refill, speed12, elevation }
+  const reference = !release.formation && diameter === 0.0047 && release.height === 0.1103625 &&
+    release.elongation === 0.05 && release.initialSpeed === 0 && release.drag
+  return { cavity, rim, radius, rebound, refill, speed12, elevation, reference, crest: waves[1].crest }
 }
 
 export function shoreline(z: number) {
@@ -84,14 +86,17 @@ export function createBasin(origin: number) {
   const positions = new Float32BufferAttribute(vertices, 3)
   geometry.setAttribute('position', positions)
   geometry.setIndex(indices)
-  function update({ elevation }: ReturnType<typeof basinImpact>) {
+  function update({ elevation, radius }: ReturnType<typeof basinImpact>) {
+    let amplitude = 0
     positions.setY(0, elevation(0))
     for (let i = 0; i < rings; i++) {
       const y = elevation(radii[i])
+      if (radii[i] > 1.35 * radius) amplitude = Math.max(amplitude, Math.abs(y))
       for (let j = 1 + i * sides; j <= (i + 1) * sides; j++) positions.setY(j, y * weights[j])
     }
     positions.needsUpdate = true
     geometry.computeVertexNormals()
+    return amplitude
   }
   return { geometry, update }
 }

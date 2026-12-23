@@ -297,10 +297,11 @@ export function createScene() {
     limestoneFilm.value = limestone ? 1 : 0
     const uptake = limestone && time >= contact ? limestoneDeposit(release, age) : undefined
     slide.visible = surface === 'Glass'
-    const basin = surface === 'Puddle' && depth ? basinImpact(release, depth, age) : undefined
+    const impact = surface === 'Puddle' && depth ? basinImpact(release, depth, age) : undefined
+    const basin = impact && { ...impact, transfer: time >= contact ? release.volume : 0,
+      amplitude: age > 0 ? pool.update(impact) : 0 }
     bed.value = basin ? -depth : -stoneHeight
     water.geometry = basin && age > 0 ? pool.geometry : calm
-    if (basin && age > 0) pool.update(basin)
     const incoming = { gap, speed, feed, uptake, basin, width: 2 * halfWidth,
       height: pendant?.bottom ?? 2 * vertical,
       volume: feed?.airborne ?? 4 * Math.PI * horizontal ** 2 * vertical / 3 }
@@ -362,7 +363,7 @@ export function createScene() {
       return { ...incoming, volume: 0, deposit: { width: incoming.width, height: incoming.height,
         footprint: 0, volume: release.volume } }
     }
-    return { ...incoming, volume: basin && time >= contact ? 0 : incoming.volume, deposit: undefined }
+    return { ...incoming, volume: basin?.transfer ? 0 : incoming.volume, deposit: undefined }
   }
   return { scene, camera, frame, fitFall, landing, dropCenter: trackingCenter, sourceCenter, placeDrop, setLaboratory }
 }

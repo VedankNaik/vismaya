@@ -57,9 +57,9 @@
             <div id="basin" hidden>
               <form aria-label="Shallow water">
                 <strong>Experiment E · Shallow water</strong>
+                <label>Model refill <input id="refill-enabled" type="checkbox"></label>
                 <label>Basin depth
-                  <select id="depth">
-                    <option value="0">Original preview</option>
+                  <select id="depth" disabled>
                     <option value="3">3 mm</option>
                     <option value="1.5">1.5 mm</option>
                   </select>
@@ -72,6 +72,8 @@
                 <dt>Rebound</dt><dd id="rebound"></dd>
                 <dt>Refill time</dt><dd id="refill"></dd>
                 <dt>Crest speed</dt><dd id="crest"></dd>
+                <dt>Crest radius</dt><dd id="crest-radius"></dd>
+                <dt>Wave amplitude</dt><dd id="amplitude"></dd>
                 <dt>Basin transfer</dt><dd id="transfer"></dd>
               </dl>
             </div>

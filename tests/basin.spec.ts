@@ -10,8 +10,16 @@ async function basin(page: Page) {
   await button(page, 'Puddle').click()
   await page.getByText('Inspector', { exact: true }).click()
   await button(page, '4.7 mm drip').click()
-  await page.getByLabel('Basin depth').selectOption('3')
+  await page.getByLabel('Model refill').check()
+  await expect(page.getByLabel('Basin depth')).toHaveValue('3')
 }
+
+test('only the documented release gets the shallow-water comparison', async ({ page }) => {
+  await basin(page)
+  await expect(page.getByLabel('Shallow water')).toContainText('Approximated')
+  await button(page, '8 mm original').click()
+  await expect(page.getByLabel('Shallow water')).toContainText('Experimental')
+})
 
 test('orbit holds the paused refill, both rates replay it and reset clears only the water response', async ({ page }) => {
   await page.clock.install({ time: new Date(0) })
@@ -55,7 +63,8 @@ test('orbit holds the paused refill, both rates replay it and reset clears only 
   }
   await button(page, 'Reset').click()
   await button(page, 'Puddle').click()
-  await expect(page.getByLabel('Basin depth')).toHaveValue('0')
+  await expect(page.getByLabel('Model refill')).not.toBeChecked()
+  await expect(page.getByLabel('Basin depth')).toHaveValue('3')
   await expect(page.getByLabel('Basin measurements')).toBeHidden()
 })
 
@@ -101,8 +110,11 @@ test('the raised lip breaks the calm silhouette and releases a fading wave acros
   await seek(3)
   expect(changes(still, await canopy(), 180, 460, 70)).toBeLessThan(10)
   await seek(38)
+  const height = await reading(page, 'Wave amplitude')
+  expect(height).toBeGreaterThan(0.01)
   expect(changes(still, await canopy(), 180, 460, 70)).toBeGreaterThan(100)
   await slider.press('End')
+  expect(await reading(page, 'Wave amplitude')).toBeLessThan(height / 2)
   expect(changes(still, await canopy(), 180, 460, 70)).toBeLessThan(10)
 })
 
@@ -126,6 +138,9 @@ test('bed limits the cavity, shallow water refills later and both basins retain 
     deepRecovery = recovery
     // Finite-depth dispersion, 12 mm wavelength, fresh water
     expect(await reading(page, 'Crest speed')).toBeCloseTo(depth === 3 ? 0.229 : 0.193, 2)
+    const radius = await reading(page, 'Crest radius')
+    await slider.fill(String(contact + 28_000))
+    expect((await reading(page, 'Crest radius') - radius) / 20).toBeCloseTo(depth === 3 ? 0.229 : 0.193, 2)
     await slider.fill(String(contact + Math.round(recovery * 1000) + 3000))
     expect(await reading(page, 'Cavity depth')).toBe(0)
     expect(await reading(page, 'Rebound')).toBeGreaterThan(0)
