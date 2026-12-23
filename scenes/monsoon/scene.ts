@@ -9,6 +9,7 @@ import { prototypeRelease } from './flight'
 import type { Release } from './formation'
 import { createSource } from './source'
 import { createFilm } from './film'
+import { basinImpact, createBasin, shoreline } from './basin'
 import { spreading, type Wetting } from './glass'
 import { limestoneDeposit, limestoneImpact } from './limestone'
 export { limestoneImpact, spreading, type Wetting }
@@ -133,11 +134,13 @@ export function createScene() {
     vertices.setZ(i, z)
     const x = vertices.getX(i)
     if (Math.abs(x) > 0.299) vertices.setX(i, Math.sign(x) * 4)
-    const edge = -0.075 * Math.sin(z * 6) + 0.009 * Math.sin(z * 54) + 0.003 * Math.sin(z * 240)
+    const edge = shoreline(z)
     vertices.setY(i, stoneHeight * Math.min(1, Math.max(-1, (edge - vertices.getX(i)) * 70)))
   }
   ground.computeVertexNormals()
   const stone = new MeshStandardNodeMaterial({ roughness: 0.9 })
+  const bed = uniform(-stoneHeight)
+  stone.positionNode = vec3(positionGeometry.x, positionGeometry.y.max(bed), positionGeometry.z)
   const dropCenter = uniform(new Vector3())
   const beadScaleY = uniform(1)
   const beadRadius = uniform(0.004)
@@ -174,7 +177,7 @@ export function createScene() {
   const envelope = smoothstep(rippleWidth.negate(), 0, behind).mul(smoothstep(0, 0.023, behind).oneMinus())
   const slope = behind.mul(2 * Math.PI / 0.012).cos().mul(envelope).mul(rippleStrength).sub(rim.mul(0.12))
   const tilt = radial.mul(slope)
-  const normal = vec3(tilt.x, 1, tilt.y).normalize()
+  const normal = normalWorld.add(vec3(tilt.x, 0, tilt.y)).normalize()
   const ray = positionWorld.sub(cameraPosition).normalize()
   const reflected = reflect(ray, normal)
   const skyMap = reflectedSky()
@@ -192,7 +195,10 @@ export function createScene() {
   // The face tilted away from the viewer reflects more sky at grazing incidence.
   const reflectance = ray.dot(normal).sub(ray.y).mul(1.8).add(0.72).clamp()
   puddle.colorNode = mix(color(0x143336).mul(grain).mul(shade), sky(reflected), reflectance)
-  scene.add(new Mesh(ground, stone), new Mesh(new PlaneGeometry(8, 8).rotateX(-Math.PI / 2), puddle))
+  const calm = new PlaneGeometry(8, 8).rotateX(-Math.PI / 2)
+  const pool = createBasin(offset)
+  const water = new Mesh<PlaneGeometry | typeof pool.geometry>(calm, puddle)
+  scene.add(new Mesh(ground, stone), water)
   const glass = new MeshBasicNodeMaterial()
   const sheen = sky(reflect(ray, vec3(0, 1, 0)))
   glass.colorNode = mix(color(0x88a5a8), sheen, ray.y.abs().oneMinus().pow(5).mul(0.7).add(0.16)).mul(shade)
@@ -271,7 +277,7 @@ export function createScene() {
   const layer = new Mesh(film.geometry, filmMaterial)
   scene.add(layer)
 
-  function placeDrop(surface: Surface, time: number, release: Release, wetting: Wetting) {
+  function placeDrop(surface: Surface, time: number, release: Release, wetting: Wetting, depth: number) {
     const { sample, contact, formation } = release
     const onStone = surface === 'Stone'
     targetHeight.value = landing[surface].y
@@ -291,7 +297,11 @@ export function createScene() {
     limestoneFilm.value = limestone ? 1 : 0
     const uptake = limestone && time >= contact ? limestoneDeposit(release, age) : undefined
     slide.visible = surface === 'Glass'
-    const incoming = { gap, speed, feed, uptake, width: 2 * halfWidth,
+    const basin = surface === 'Puddle' && depth ? basinImpact(release, depth, age) : undefined
+    bed.value = basin ? -depth : -stoneHeight
+    water.geometry = basin && age > 0 ? pool.geometry : calm
+    if (basin && age > 0) pool.update(basin)
+    const incoming = { gap, speed, feed, uptake, basin, width: 2 * halfWidth,
       height: pendant?.bottom ?? 2 * vertical,
       volume: feed?.airborne ?? 4 * Math.PI * horizontal ** 2 * vertical / 3 }
     layer.visible = (slide.visible || limestone) && age > 0
@@ -325,12 +335,17 @@ export function createScene() {
     const cut = original || !age ? 0 : Math.min(1, age * speed / vertical)
     const axis = 2 * vertical * thickness / (2 - cut)
     contactRadius.value = radius * Math.sqrt(cut * (2 - cut))
-    contactWeight.value = Math.min(1, 2 * cut) * thickness
+    contactWeight.value = basin ? 0 : Math.min(1, 2 * cut) * thickness
     beadScaleY.value = thickness
     drop.visible = thickness > 1e-6 && vertical > 0
     drop.scale.set(radius, axis, radius)
     drop.position.copy(landing[surface])
     drop.position.y += gap + axis * (1 - cut)
+    if (basin && age > 0) {
+      drop.position.y -= basin.cavity
+      beadScaleY.value *= 1 - Math.min(1, age * speed / release.diameter)
+      drop.visible = beadScaleY.value > 0
+    }
     dropCenter.value.copy(drop.position)
     trackingCenter.copy(drop.position)
     if (pendant) trackingCenter.y = source.group.position.y - pendant.center
@@ -341,13 +356,13 @@ export function createScene() {
     const onset = original ? 1 : transit * (2 - transit)
     rippleRadius.value = 0.0055 * onset + age * 0.24
     rippleWidth.value = Math.max(1e-6, 0.004 * onset)
-    rippleStrength.value = surface === 'Puddle' && time >= contact ? -0.105 / (1 + age * 3) : 0
+    rippleStrength.value = surface === 'Puddle' && !basin && time >= contact ? -0.105 / (1 + age * 3) : 0
     wetRadius.value = soaking ? (0.009 + 0.004 * Math.sqrt(progress)) * onset : 0
     if ((slide.visible || limestone) && time >= contact) {
       return { ...incoming, volume: 0, deposit: { width: incoming.width, height: incoming.height,
         footprint: 0, volume: release.volume } }
     }
-    return { ...incoming, deposit: undefined }
+    return { ...incoming, volume: basin && time >= contact ? 0 : incoming.volume, deposit: undefined }
   }
   return { scene, camera, frame, fitFall, landing, dropCenter: trackingCenter, sourceCenter, placeDrop, setLaboratory }
 }

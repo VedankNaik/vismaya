@@ -54,6 +54,27 @@
                 <dt>Ejected</dt><dd id="ejected"></dd>
               </dl>
             </div>
+            <div id="basin" hidden>
+              <form aria-label="Shallow water">
+                <strong>Experiment E · Shallow water</strong>
+                <label>Basin depth
+                  <select id="depth">
+                    <option value="0">Original preview</option>
+                    <option value="3">3 mm</option>
+                    <option value="1.5">1.5 mm</option>
+                  </select>
+                </label>
+                <p id="basin-model"></p>
+              </form>
+              <dl aria-label="Basin measurements" hidden>
+                <dt>Cavity depth</dt><dd id="cavity"></dd>
+                <dt>Rim height</dt><dd id="lip"></dd>
+                <dt>Rebound</dt><dd id="rebound"></dd>
+                <dt>Refill time</dt><dd id="refill"></dd>
+                <dt>Crest speed</dt><dd id="crest"></dd>
+                <dt>Basin transfer</dt><dd id="transfer"></dd>
+              </dl>
+            </div>
             <div id="sample" hidden>
               <form aria-label="Glass slide">
                 <strong>Experiment C · Smooth glass</strong>

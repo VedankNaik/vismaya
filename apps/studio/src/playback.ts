@@ -49,6 +49,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   const source = document.querySelector<HTMLSelectElement>('#source')!
   const wetting = document.querySelector<HTMLSelectElement>('#wetting')!
   const stoneSample = document.querySelector<HTMLSelectElement>('#stone-sample')!
+  const depth = document.querySelector<HTMLSelectElement>('#depth')!
   const stoneMeasurements = document.querySelector<HTMLElement>('[aria-label="Stone measurements"]')!
   const rate = document.querySelector<HTMLInputElement>('#rate')!
   const formationMeasurements = document.querySelector<HTMLElement>('[aria-label="Formation measurements"]')!
@@ -70,7 +71,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     timeUs = Math.max(0, Math.min(us, end))
     playing = run && timeUs < end
     if (!playing) start = undefined
-    const drop = placeDrop(surface, timeUs / perSecond, release, wetting.value as Wetting)
+    const drop = placeDrop(surface, timeUs / perSecond, release, wetting.value as Wetting, Number(depth.value) / 1000)
     gap.textContent = millimetres(drop.gap)
     velocityLabel.textContent = timeUs >= contactUs ? 'Impact speed' : 'Speed'
     velocity.textContent = `${drop.speed.toFixed(4)} m/s`
@@ -83,7 +84,20 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
       document.querySelector('#retained')!.textContent = microlitres(feed.retained)
       document.querySelector('#delivered')!.textContent = microlitres(feed.delivered)
     }
-    const { deposit, uptake } = drop
+    const { deposit, uptake, basin } = drop
+    document.querySelector<HTMLElement>('#basin')!.hidden = surface !== 'Puddle'
+    document.querySelector<HTMLElement>('[aria-label="Basin measurements"]')!.hidden = !basin
+    document.querySelector('#basin-model')!.textContent = basin
+      ? 'Approximated · 12 mm crest · Fixed mean level · No jet or crown'
+      : 'Choose 3 mm or 1.5 mm to inspect cavity refill and waves.'
+    if (basin) {
+      document.querySelector('#cavity')!.textContent = millimetres(basin.cavity)
+      document.querySelector('#lip')!.textContent = millimetres(basin.rim)
+      document.querySelector('#rebound')!.textContent = millimetres(basin.rebound)
+      document.querySelector('#refill')!.textContent = milliseconds(basin.refill * perSecond)
+      document.querySelector('#crest')!.textContent = `${basin.speed12.toFixed(3)} m/s`
+      document.querySelector('#transfer')!.textContent = stoneVolume(timeUs >= contactUs ? release.volume : 0)
+    }
     const limestone = surface === 'Limestone'
     document.querySelector<HTMLElement>('#rock')!.hidden = surface !== 'Stone' && !limestone
     stoneMeasurements.hidden = button('stone-peak').hidden = !limestone
@@ -112,7 +126,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
       document.querySelector('#footprint')!.textContent = millimetres(deposit?.footprint)
       document.querySelector('#deposited')!.textContent = microlitres(deposit?.volume ?? 0)
     }
-    airborne.textContent = !feed && !deposit && timeUs > contactUs ? '—' : microlitres(drop.volume)
+    airborne.textContent = !feed && !deposit && !basin && timeUs > contactUs ? '—' : microlitres(drop.volume)
     target.textContent = surface
     for (const name of surfaces) button(name.toLowerCase()).ariaPressed = String((limestone ? 'Stone' : surface) === name)
     play.title = playing ? 'Pause' : timeUs === end ? 'Replay' : 'Play'
@@ -179,6 +193,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     setRelease(prescribedRelease(0.0024, 0.118927))
   }
   wetting.onchange = () => show(timeUs)
+  depth.onchange = () => show(0)
   button('cancel-feed').onclick = () => setRelease(prescribed)
   document.querySelector<HTMLFormElement>('#feed')!.onsubmit = event => {
     event.preventDefault()
@@ -207,6 +222,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     wetting.value = 'OTS'
     speed.selectedIndex = 0
     interval.selectedIndex = 0
+    depth.value = '0'
     stoneSample.value = surface = 'Stone'
     setRelease(prototypeRelease)
   }

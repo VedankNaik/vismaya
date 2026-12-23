@@ -6,6 +6,10 @@ Follow [one falling drop](https://github.com/VedankNaik/vismaya/issues/2) and wa
 
 From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen-lockfile` once. Then run `pnpm dev` to open the studio in your default browser. Keep the Vite terminal running during review.
 
+## Watch the puddle refill
+
+Choose **Puddle**, open **Inspector**, select **4.7 mm drip** and change **Basin depth** from Original preview to **3 mm**. Jump to **Contact**. Inspect the raised lip from **Surface-level** at +8 ms and follow the canopy in **Macro** at +38 ms. Repeat at **1.5 mm** to see the centre refill later. Switch to **Stone** for the same fall. See [Experiment E](../../research/monsoon/basin.md) for measurements and limits.
+
 ## Watch water soak into limestone
 
 1. Choose **Stone**, open **Inspector** and press **2 mm limestone reference**. This loads Savonnières limestone and a prescribed fall. To keep a custom release or a pendant feed, change **Stone sample** to **Savonnières** instead.
