@@ -58,6 +58,10 @@ A saved viewpoint and framing within a **scene**. Selecting it leaves the weathe
 
 **Deposition** — An impact in which the liquid stays on or merges with the target. **Recoil** is the return motion after spreading. A **splash** ejects secondary droplets. A raised rim can remain attached.
 
+**Contact diameter** — The diameter of a circle with the same area as the liquid touching the surface. A **pinned contact line** stays in place while the liquid above it changes shape.
+
+**Uptake** — Water moving from the surface into the pores of a material. After **depletion**, the surface liquid is gone and the material can still show a wet mark.
+
 **Model validity** — The evidence supporting a particular prediction under stated conditions. Use one of the following descriptions for each reported behavior.
 
 | Classification | Meaning |

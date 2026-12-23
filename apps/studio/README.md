@@ -6,6 +6,15 @@ Follow [one falling drop](https://github.com/VedankNaik/vismaya/issues/2) and wa
 
 From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen-lockfile` once. Then run `pnpm dev` to open the studio in your default browser. Keep the Vite terminal running during review.
 
+## Watch water soak into limestone
+
+1. Choose **Stone**, open **Inspector** and press **2 mm limestone reference**. This loads Savonnières limestone and a prescribed fall. To keep a custom release or a pendant feed, change **Stone sample** to **Savonnières** instead.
+2. Select **Lab** and **Surface-level**. Press **Contact** and step across 103.774 ms at 0.05 ms intervals. The inspector transfers 4.19 µL from **Airborne volume** to **On stone**. For a feed, **Delivered** is the sum of **On stone**, **Absorbed** and **Ejected**. Count the residue separately.
+3. Press **Peak spread** for +2.800 ms. The contact diameter reaches 3.800 mm. Return to **Contact**, then step forward 10 ms. The rim drains inward and the centre rises while the edge holds. Switch to **Top-down** in daylight to inspect the outline. Replay muted at 1× and 1/16×, then use 1/500× to pause during recoil.
+4. At 1×, follow the shrinking cap over the dark grain. At +3 s about 2.62 µL remains. Use **End** on the slider for depletion at +8 s. Check the dry surface with **Reset**. The original 100 ms preview remains available under **Stone sample**.
+
+See [Experiment D measurements and limitations](../../research/monsoon/limestone.md). Weathered laterite still needs its own measurements.
+
 ## Measure spread and recoil on glass
 
 1. Choose **Glass** in the playback bar, open **Inspector** and select **2.4 mm reference**. This resets the release and selects a smooth, water-repellent glass slide. Select **Lab** and **Surface-level**.
@@ -28,7 +37,7 @@ See the [Experiment A measurements, assumptions and photographic comparison](../
 
 1. Choose **Stone**, **Puddle** or **Glass** in the bottom playback bar to restart the selected experiment above that surface.
 2. Open **Inspector**. Both presets start from rest with a 110.3625 mm gap between the lowest point and the target. **4.7 mm drip** starts 5% taller than its equivalent sphere, with still-air drag. **8 mm original** preserves the spherical gravity-only comparison. Edit diameter (1–8 mm), gap (10–200 mm), downward speed (0–0.4 m/s), initial elongation (0–5%) and drag, then press **Apply release**. This pauses at release. Changing surfaces keeps the applied conditions.
-3. Choose **Speed** (1×, 1/4×, 1/16×, 1/100×, 1/500× or 1/1000×). **Play** starts or resumes the fall. Pause at any point. Playback holds 100 ms after contact on stone and 250 ms after contact on water. **Replay** repeats the selected fall.
+3. Choose **Speed** (1×, 1/4×, 1/16×, 1/100×, 1/500× or 1/1000×). **Play** starts or resumes the fall. Pause at any point. Playback holds 100 ms after contact on the original stone preview, at depletion on limestone and 250 ms after contact on water. **Replay** repeats the selected fall.
 4. The clock beside the slider shows elapsed scene time. **Contact** shows the signed time from first contact. Press it to pause at contact (150.414 ms for the drip, 150.000 ms for the original). Select **Step** (10, 1, 0.5, 0.1 or 0.05 ms) independently of speed. Step backward once at 0.05 ms to see dry stone or still water. Step forward twice to compare contact and the next instant. The slider arrow keys use the same interval. Drag to seek or use Home and End to reach either endpoint.
 5. **Reset** restores the 8 mm original, stone, 1×, 10 ms steps and scene time zero. The view selection and lighting stay as chosen. Each run starts with seed 1, still air and no earlier contacts.
 

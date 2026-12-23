@@ -1,4 +1,4 @@
-import { pendantRelease, prescribedRelease, prototypeRelease, duration, spreading,
+import { pendantRelease, prescribedRelease, prototypeRelease, duration, spreading, limestoneImpact,
   type createScene, type Surface, type Release, type Source, type Wetting } from '@vismaya/monsoon'
 
 // Integer microseconds keep even the smallest step reversible across contact.
@@ -9,6 +9,11 @@ function milliseconds(us: number) {
 
 function microlitres(volume: number) {
   return `${(volume * 1e9).toFixed(2)} µL`
+}
+
+function stoneVolume(volume = 0) {
+  const amount = volume * 1e9
+  return amount > 0 && amount < 0.001 ? '<0.001 µL' : `${amount.toFixed(3)} µL`
 }
 
 function millimetres(length?: number) {
@@ -43,6 +48,8 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   const drag = document.querySelector<HTMLInputElement>('#drag')!
   const source = document.querySelector<HTMLSelectElement>('#source')!
   const wetting = document.querySelector<HTMLSelectElement>('#wetting')!
+  const stoneSample = document.querySelector<HTMLSelectElement>('#stone-sample')!
+  const stoneMeasurements = document.querySelector<HTMLElement>('[aria-label="Stone measurements"]')!
   const rate = document.querySelector<HTMLInputElement>('#rate')!
   const formationMeasurements = document.querySelector<HTMLElement>('[aria-label="Formation measurements"]')!
   let release: Release = prototypeRelease
@@ -76,7 +83,21 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
       document.querySelector('#retained')!.textContent = microlitres(feed.retained)
       document.querySelector('#delivered')!.textContent = microlitres(feed.delivered)
     }
-    const { deposit } = drop
+    const { deposit, uptake } = drop
+    const limestone = surface === 'Limestone'
+    document.querySelector<HTMLElement>('#rock')!.hidden = surface !== 'Stone' && !limestone
+    stoneMeasurements.hidden = button('stone-peak').hidden = !limestone
+    document.querySelector('#stone-validity')!.textContent = !limestone ? 'Choose Savonnières for uptake with the current release.'
+      : limestoneImpact(release).reference ? 'Lee, 2 mm at 1 m/s · Calibrated peak and pinning · Approximated early spread, height, recoil and uptake'
+        : 'Experimental · Savonnières limestone only · No splash'
+    if (limestone) {
+      document.querySelector('#stone-phase')!.textContent = uptake?.phase ?? '—'
+      document.querySelector('#contact-width')!.textContent = millimetres(deposit?.volume ? deposit.footprint : 0)
+      document.querySelector('#cap-height')!.textContent = millimetres(deposit?.height)
+      document.querySelector('#on-stone')!.textContent = stoneVolume(deposit?.volume)
+      document.querySelector('#absorbed')!.textContent = stoneVolume(uptake?.absorbed)
+      document.querySelector('#ejected')!.textContent = stoneVolume(uptake?.ejected)
+    }
     document.querySelector<HTMLElement>('#sample')!.hidden = surface !== 'Glass'
     if (surface === 'Glass') {
       const { maxWidth, timeToMax, reference } = spreading(release)
@@ -93,7 +114,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     }
     airborne.textContent = !feed && !deposit && timeUs > contactUs ? '—' : microlitres(drop.volume)
     target.textContent = surface
-    for (const name of surfaces) button(name.toLowerCase()).ariaPressed = String(surface === name)
+    for (const name of surfaces) button(name.toLowerCase()).ariaPressed = String((limestone ? 'Stone' : surface) === name)
     play.title = playing ? 'Pause' : timeUs === end ? 'Replay' : 'Play'
     play.setAttribute('aria-label', play.title)
     state.textContent = feed?.pendant ? feed.necking ? 'Necking' : 'Collecting'
@@ -147,6 +168,12 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   }
   button('drip').onclick = () => setRelease(prescribedRelease(0.0047, prototypeRelease.height))
   button('prototype').onclick = () => setRelease(prototypeRelease)
+  button('lee').onclick = () => {
+    stoneSample.value = surface = 'Limestone'
+    setRelease(prescribedRelease(0.002, 0.0522115))
+  }
+  button('stone-peak').onclick = () => show(contactUs + Math.round(limestoneImpact(release).timeToMax * perSecond))
+  stoneSample.onchange = () => button('stone').click()
   button('reference-drop').onclick = () => {
     wetting.value = 'OTS'
     setRelease(prescribedRelease(0.0024, 0.118927))
@@ -164,7 +191,10 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     }))
   }
   for (const name of surfaces) {
-    button(name.toLowerCase()).onclick = () => { surface = name; show(0) }
+    button(name.toLowerCase()).onclick = () => {
+      surface = name === 'Stone' ? stoneSample.value as Surface : name
+      show(0)
+    }
   }
   speed.onchange = () => {
     if (!playing) return
@@ -177,7 +207,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     wetting.value = 'OTS'
     speed.selectedIndex = 0
     interval.selectedIndex = 0
-    surface = 'Stone'
+    stoneSample.value = surface = 'Stone'
     setRelease(prototypeRelease)
   }
   slider.oninput = () => show(slider.valueAsNumber)

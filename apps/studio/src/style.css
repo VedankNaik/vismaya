@@ -96,8 +96,8 @@ details[open] summary { position: sticky; top: 0; background: #122328 }
 form { margin: 0 12px 12px; max-width: 222px; border-top: 1px solid #ffffff38; padding-top: 10px }
 form .switch { margin: 8px 0 }
 form strong { display: block; margin-bottom: 8px; color: #b6efdf }
-#sample button { background: #ffffff12; width: 100%; margin-top: 5px }
-#sample button:hover { background: #ffffff27 }
+:is(#sample, #rock) button { background: #ffffff12; width: 100%; margin-top: 5px }
+:is(#sample, #rock) button:hover { background: #ffffff27 }
 form select { max-width: 100%; font-size: 12px }
 #active-feed, #formation-model { white-space: normal; font-size: 12px }
 form button { min-height: 30px; padding: 0 7px; font-size: 12px; flex: 1 }
