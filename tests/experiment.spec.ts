@@ -3,6 +3,13 @@ import { readFile } from 'node:fs/promises'
 import { PNG } from 'pngjs'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
+function expectSameView(before: PNG, after: PNG) {
+  let changes = 0
+  for (let i = 1; i < before.data.length; i += 4) {
+    if (Math.abs(before.data[i] - after.data[i]) > 20) changes++
+  }
+  expect(changes).toBeLessThan(60)
+}
 async function save(page: Page) {
   const ready = page.waitForEvent('download')
   await button(page, 'Save experiment').click()
@@ -29,6 +36,7 @@ test('invalid files preserve the applied feed, lighting, clock and camera', asyn
   await load(page, { ...data, modelVersion: 'future' })
   await expect(status).toContainText('Unsupported')
   for (const patch of [
+    { camera: { ...data.camera, preset: 'Tracking', tracking: false } },
     { timeUs: 1e12 }, { seed: 0 }, { camera: { ...data.camera, zoom: -1 } },
     { feed: { ...data.feed, rate: 1 } }, { release: { ...data.release, diameter: 0.00101 } },
     { material: { ...data.material, depthMm: 999 } }, { junk: 'x'.repeat(17000) },
@@ -75,16 +83,11 @@ test('save the applied fall and a custom camera, then load the paused moment aft
   await expect(page.getByLabel('Playback speed')).toHaveValue('16')
   await expect(page.getByLabel('Step size')).toHaveValue('50')
   await expect(button(page, 'Laboratory')).toHaveAttribute('aria-pressed', 'true')
-  const after = await capture()
-  let changes = 0
-  for (let i = 1; i < before.data.length; i += 4) {
-    if (Math.abs(before.data[i] - after.data[i]) > 20) changes++
-  }
-  expect(changes).toBeLessThan(60)
+  expectSameView(before, await capture())
 })
 
-for (const stone of [true, false]) {
-  test(`replay the saved ${stone ? 'limestone recoil' : 'puddle refill'} through contact at both rates`, async ({ page }) => {
+for (const stone of [true, false]) for (const view of ['Surface-level', 'Macro']) {
+  test(`replay the saved ${stone ? 'limestone recoil' : 'puddle refill'} from ${view} at both rates`, async ({ page }) => {
     await page.clock.install({ time: new Date(0) })
     await page.goto('/')
     await page.getByText('Inspector', { exact: true }).click()
@@ -95,7 +98,6 @@ for (const stone of [true, false]) {
       await page.getByLabel('Model refill').check()
       await page.getByLabel('Basin depth').selectOption('1.5')
     }
-    const view = stone ? 'Surface-level' : 'Macro'
     await page.getByLabel('Inspection view').selectOption(view)
     await button(page, 'Jump to contact').click()
     const slider = page.getByRole('slider')
@@ -117,6 +119,12 @@ for (const stone of [true, false]) {
     expect(await panel.innerText()).toEqual(measurements)
     await page.clock.pauseAt(new Date(60_000))
     for (const speed of [1, 16]) {
+      await page.getByLabel('Step size').selectOption('50')
+      await slider.fill(String(contact - 50))
+      await expect(page.getByLabel('Drop state')).toHaveText('Airborne')
+      await button(page, 'Step forward').click()
+      await expect(page.getByLabel('Time from contact')).toHaveText('0.000 ms')
+      await expect(page.getByLabel('Drop state')).toHaveText(stone ? 'Limestone contact' : 'Puddle contact')
       // Leave at least one 16 ms animation frame at normal speed.
       await slider.fill(String(contact - 6000))
       await expect(page.getByLabel('Drop state')).toHaveText('Airborne')
@@ -128,12 +136,7 @@ for (const stone of [true, false]) {
       await page.clock.fastForward(16)
       expect(await slider.inputValue()).toBe(String(data.timeUs))
       expect(await panel.innerText()).toEqual(measurements)
-      const after = await capture()
-      let changes = 0
-      for (let i = 1; i < frame.data.length; i += 4) {
-        if (Math.abs(frame.data[i] - after.data[i]) > 20) changes++
-      }
-      expect(changes).toBeLessThan(60)
+      expectSameView(frame, await capture())
     }
   })
 }

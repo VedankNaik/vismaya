@@ -274,8 +274,8 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   play.onclick = () => show(step.disabled ? 0 : timeUs, !playing)
   setupExperiments(() => ({
     surface, timeUs, stepUs: Number(interval.value), speedDivisor: Number(speed.value),
-    camera: camera.snapshot(), profile: detail.value,
-    material: { wetting: wetting.value, finish: finish.value, direction: Number(direction.value),
+    camera: camera.snapshot(), profile: detail.value === 'Reduced' ? 'Reduced' : 'Full',
+    material: { wetting: wetting.value as Wetting, finish: finish.value, direction: Number(direction.value),
       refill: refill.checked, depthMm: Number(depth.value), stone: stoneSample.value },
     release: { diameter: prescribed.diameter, height: prescribed.height, initialSpeed: prescribed.initialSpeed,
       elongation: prescribed.elongation, drag: prescribed.drag },

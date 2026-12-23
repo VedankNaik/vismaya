@@ -1,4 +1,4 @@
-import { duration, pendantRelease, prescribedRelease, type Release, type Source, type Surface } from '@vismaya/monsoon'
+import { duration, pendantRelease, prescribedRelease, type Release, type Source, type Surface, type Wetting } from '@vismaya/monsoon'
 import type { setupCamera } from './camera'
 
 declare const __SCENE_REVISION__: string
@@ -10,8 +10,8 @@ type Moment = {
   stepUs: number
   speedDivisor: number
   camera: ReturnType<ReturnType<typeof setupCamera>['snapshot']>
-  profile: string
-  material: { wetting: string, finish: string, direction: number, stone: string, refill: boolean, depthMm: number }
+  profile: 'Full' | 'Reduced'
+  material: { wetting: Wetting, finish: string, direction: number, stone: string, refill: boolean, depthMm: number }
   release: Pick<Release, 'diameter' | 'height' | 'initialSpeed' | 'elongation' | 'drag'>
   feed: { source: Source, rate: number } | null
 }
@@ -23,6 +23,13 @@ function range(n: unknown, low: number, high: number): n is number {
 // Admit exactly the settings that can be represented in the release controls.
 function setting(n: number, low: number, high: number, scale: number) {
   return range(n, low, high) && Math.abs(n * scale - Math.round(n * scale)) < 1e-7
+}
+
+function consistentView(c: Moment['camera']) {
+  if (c.preset === null) return true
+  const close = c.preset === 'Stone' || c.preset === 'Puddle'
+  return c.tracking === (c.preset === 'Tracking') && c.sourceView === (c.preset === 'Source macro') &&
+    c.closeUp === (close ? c.preset : null) && c.fitPath === (close || c.preset === 'Overview' || c.preset === 'Profile')
 }
 
 function valid(moment: Moment) {
@@ -43,7 +50,7 @@ function valid(moment: Moment) {
     [c.flying, c.laboratory, c.sourceView, c.fitPath, c.tracking].every(v => typeof v === 'boolean') &&
     Array.isArray(c.position) && c.position.length === 3 && c.position.every(v => range(v, -10, 10)) &&
     Array.isArray(c.quaternion) && c.quaternion.length === 4 && c.quaternion.every(v => range(v, -1, 1)) &&
-    Math.abs(Math.hypot(...c.quaternion) - 1) < 1e-6
+    Math.abs(Math.hypot(...c.quaternion) - 1) < 1e-6 && consistentView(c)
 }
 
 export function setupExperiments(snapshot: () => Moment, restore: (data: Moment, fall: Release, active: Release) => void) {
