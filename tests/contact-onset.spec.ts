@@ -11,6 +11,8 @@ test('uncoated stone starts from the pole, flattens and recovers without losing 
   expect(await width()).toBe(0)
   expect(await height()).toBe(8)
   const volume = await page.locator('#on-stone').innerText()
+  await slider.fill('150001')
+  expect(await height()).toBeLessThan(8)
   await slider.fill('150050')
   // The incoming sphere descends 0.074 mm in this step.
   expect(await width()).toBeCloseTo(2 * Math.sqrt(2 * 4 * 0.074), 1)
@@ -83,18 +85,21 @@ for (const surface of ['Stone', 'Puddle']) {
     expect(changes).toBeGreaterThan(400)
     const first = await capture()
     expect(changedOutsideDrop(first)).toBeLessThan(10)
-    // Just below the cap in the same crop, the first contact line must
-    // already be visible before the broad footprint reaches the sides.
-    let edge = 0
-    // The foreground edge projects onto row 76 on stone and the next
-    // row on water, which sits 3 mm below the stone.
-    for (let y = 76; y < 79; y++) {
+    // At this scale the new stone film reaches row 75. The old dark
+    // halo also reached the next rows, which should now stay dry.
+    function changedRow(y: number) {
+      let changes = 0
       for (let x = 210; x < 302; x++) {
         const green = (y * first.width + x) * 4 + 1
-        if (Math.abs(first.data[green] - atContact.data[green]) > 12) edge++
+        if (Math.abs(first.data[green] - atContact.data[green]) > 12) changes++
       }
+      return changes
     }
-    expect(edge).toBeGreaterThan(20)
+    const beyond = changedRow(76) + changedRow(77) + changedRow(78)
+    if (surface === 'Stone') {
+      expect(changedRow(75)).toBeGreaterThan(20)
+      expect(beyond).toBeLessThan(10)
+    } else expect(beyond).toBeGreaterThan(20)
     for (let step = 0; step < 3; step++) await button('Step forward').click()
     expect(changedOutsideDrop(await capture())).toBeGreaterThan(40)
     await button('Jump to contact').click()

@@ -8,7 +8,7 @@ From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen
 
 ## Watch the drop recoil
 
-Press **Reset**, select **Surface-level** and set **Speed** to **1/16×**. Press **Contact** and **Play**. The wet mark grows from the first touch. The rim moves inward and the centre rises while the base stays attached. Open **Inspector** and press **Peak spread** to inspect the thinnest part of the motion.
+Press **Reset**, select **Surface-level** and set **Speed** to **1/16×**. Press **Contact** and **Play**. The wet mark grows from the first touch. The rim moves inward and the centre rises while the base stays attached. Open **Inspector** and press **Peak spread** to inspect the widest footprint.
 
 For a full bounce choose **Stone sample → Water-repellent coating**, then **Tracking**, **Contact** and **Play**. Playback ends at the next touch. **Uncoated stone** is the default and holds at +100 ms. Both are [experimental responses](../../research/monsoon/stone.md). Choose **Original preview** for the earlier compression and wet mark, or **Savonnières** for porous uptake.
 

@@ -20,9 +20,9 @@ Use seed 1, daylight and Reset. The 8 mm sphere starts from rest 110.3625 mm abo
 | Time from touch | Uncoated contact diameter | Upper surface | Coated gap |
 | --- | --- | --- | --- |
 | 0 ms | 0 mm | 8.000 mm | 0 mm |
-| +0.05 ms | 1.533 mm | 7.937 mm | 0 mm |
-| +1 ms | 6.736 mm | 6.781 mm | 0 mm |
-| +13.76 ms | 18.000 mm | 1.688 mm | 0 mm |
+| +0.05 ms | 1.533 mm | 7.927 mm | 0 mm |
+| +1 ms | 6.736 mm | 6.777 mm | 0 mm |
+| +13.761 ms | 18.000 mm | 1.688 mm | 0 mm |
 | +38 ms | 8.865 mm | 6.521 mm | 0 mm |
 | +87 ms | 11.100 mm | 4.159 mm | 11.297 mm |
 
@@ -31,3 +31,14 @@ Use seed 1, daylight and Reset. The 8 mm sphere starts from rest 110.3625 mm abo
 **Functional check.** The browser tests compare the shadow before contact with the first wet frame, measure the upper silhouette during recoil, step backward, and save and restore the coated drop in flight. Reset selects uncoated stone. The original first-frame darkening test runs on its explicit preview.
 
 **Visual check.** Side views show the pole descending and the near rim hiding the shallow centre. In Macro the ground remains visible through the sheet, then the canopy reflection returns as the cap rises. The circular rim and single-lens refraction remain approximations. At 1× a display can skip the entire outward phase. Creator approval remains open.
+
+## Frame intervals
+
+On 24 December 2026, compare the original and new responses in the same build on Windows, Intel Iris Xe, headless at 1280 × 720. Use Surface-level, Full detail, daylight, seed 1 and the same 8 mm fall. Start at Contact at 1/100× and sample consecutive animation frame timestamps from +4 to +34 ms. Values are mean intervals in milliseconds, with sample counts in parentheses.
+
+| Browser and backend | Original preview | Uncoated stone | Coating |
+| --- | --- | --- | --- |
+| Chrome 159 WebGPU | 16.7 (180) | 16.7 (181) | 16.7 (181) |
+| Chromium 160 WebGL 2 | 204.2 (16) | 277.8 (12) | 228.6 (14) |
+
+Only WebGPU met the 33.3 ms target in this sample. The fallback's short sample includes a 483 ms interval on uncoated stone. These observations include browser scheduling and cannot isolate GPU time. There is one active drop, one 96 × 64 film updated in place and at most one hop. There is no quality reduction, extra render pass or simulation history to replay on a seek.

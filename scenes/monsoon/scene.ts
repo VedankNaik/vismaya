@@ -299,11 +299,7 @@ export function createScene() {
     const age = Math.max(0, Math.round((time - contact) * 1e6) / 1e6)
     const recoil = onStone && (stone === 'Natural' || stone === 'Repellent')
     const response = recoil && time >= contact ? stoneProfile(release, age, stone === 'Repellent') : undefined
-    const feed = formation?.sample(time)
-    if (feed && response?.airborne) {
-      feed.airborne = release.volume
-      feed.delivered = 0
-    }
+    const feed = formation?.sample(time, response?.airborne)
     const pendant = feed?.pendant
     source.group.position.copy(landing[surface])
     source.group.position.y += formation?.elevation ?? release.height + release.initialRadius * 2
@@ -357,11 +353,7 @@ export function createScene() {
         : Math.min(1, deposit.height * 2 / deposit.width)
       contactWeight.value = wetRadius.value = rippleStrength.value = 0
       if (uptake) wetRadius.value = deposit.footprint * (0.54 + 0.17 * Math.sqrt(uptake.absorbed / release.volume))
-      if (response) {
-        wetRadius.value = response.wetRadius
-        contactRadius.value = deposit.footprint / 2
-        contactWeight.value = smooth(deposit.footprint / release.diameter)
-      }
+      if (response) wetRadius.value = response.wetRadius
       return { ...incoming, volume: 0, deposit }
     }
     const soaking = onStone && !recoil && time >= contact

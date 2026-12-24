@@ -3,12 +3,15 @@ import { readFile } from 'node:fs/promises'
 import { PNG } from 'pngjs'
 
 const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true })
-function expectSameView(before: PNG, after: PNG) {
+function changedPixels(before: PNG, after: PNG) {
   let changes = 0
   for (let i = 1; i < before.data.length; i += 4) {
     if (Math.abs(before.data[i] - after.data[i]) > 20) changes++
   }
-  expect(changes).toBeLessThan(60)
+  return changes
+}
+function expectSameView(before: PNG, after: PNG) {
+  expect(changedPixels(before, after)).toBeLessThan(60)
 }
 async function save(page: Page) {
   const ready = page.waitForEvent('download')
@@ -35,6 +38,10 @@ test('the coated sample releases the drop, replays in midair and stops at the ne
     clip: { x: 390, y: 340, width: 500, height: 160 },
   }))
   const dry = await ground()
+  const above = async () => PNG.sync.read(await page.screenshot({
+    clip: { x: 590, y: 160, width: 100, height: 100 },
+  }))
+  const empty = await above()
   await button(page, 'Jump to contact').click()
   const contact = await ground()
   await button(page, 'Peak spread').click()
@@ -46,6 +53,8 @@ test('the coated sample releases the drop, replays in midair and stops at the ne
   await expect(page.locator('#on-stone')).toHaveText('0.000 µL')
   expect(parseFloat(await page.locator('#gap').innerText())).toBeGreaterThan(5)
   expectSameView(dry, await ground())
+  const airborne = await above()
+  expect(changedPixels(empty, airborne)).toBeGreaterThan(2000)
   const data = await save(page)
   await button(page, 'Reset').click()
   await expect(sample).toHaveValue('Natural')
@@ -53,6 +62,7 @@ test('the coated sample releases the drop, replays in midair and stops at the ne
   await expect(sample).toHaveValue('Repellent')
   await expect(slider).toHaveValue('265000')
   expectSameView(dry, await ground())
+  expectSameView(airborne, await above())
   await slider.press('End')
   await expect(page.getByLabel('Drop state')).toHaveText('Stone contact')
   await expect(page.locator('#gap')).toHaveText('0.000 mm')

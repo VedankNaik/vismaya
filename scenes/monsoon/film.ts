@@ -9,6 +9,10 @@ type FilmSurface = Wetting | 'Limestone' | ReturnType<typeof stoneProfile>
 
 const rings = 64
 const sides = 96
+const sector = 2 * Math.PI / sides
+// A faceted sphere loses volume both between sectors and between rings.
+// Restore it laterally at handoff so volume correction cannot lift the pole.
+const radialCorrection = Math.sqrt(sector / Math.sin(sector) * 2 / (1 + Math.cos(Math.PI / rings))) - 1
 
 // Sweep one meridian from the upper pole to the contact line. The solid
 // closes the bottom. Keep a full row of triangles at the moving edge.
@@ -20,23 +24,24 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
   const outlines = new WeakMap<Release, Float64Array>()
 
   function surfaceProfile(release: Release, age: number, sample: FilmSurface) {
-    if (typeof sample !== 'string') return { ...sample, edge: undefined }
-    if (sample !== 'Limestone') return { ...glassProfile(release, age, sample), edge: undefined }
+    if (typeof sample !== 'string') return { ...sample, edge: undefined, preservePole: true }
+    if (sample !== 'Limestone') return { ...glassProfile(release, age, sample), edge: undefined, preservePole: false }
     let edge = outlines.get(release)
     if (!edge) {
       edge = pinnedEdge(sides, limestoneImpact(release).maxWidth / 2, grainAt)
       outlines.set(release, edge)
     }
-    return { ...limestoneProfile(release, age), edge }
+    return { ...limestoneProfile(release, age), edge, preservePole: false }
   }
 
   function sample(release: Release, age: number, surface: FilmSurface, retained: number) {
     const { horizontal, vertical, speed } = release.sample(release.contact)
-    const { footprint, profile, edge } = surfaceProfile(release, age, surface)
+    const { footprint, profile, edge, preservePole } = surfaceProfile(release, age, surface)
     const cut = Math.min(1, speed * age / vertical)
     const arc = Math.acos(cut - 1)
-    const extension = footprint / 2 - horizontal * Math.sin(arc)
     const flattened = smooth(cut)
+    const bodyRadius = horizontal * (1 + (preservePole ? radialCorrection * (1 - flattened) : 0))
+    const extension = footprint / 2 - bodyRadius * Math.sin(arc)
     let volume = 0
     let width = 0
     let height = 0
@@ -46,13 +51,12 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
       const angle = arc * u
       // Peel a skirt out of the bottom of the incoming ellipsoid, then
       // redistribute the rings across the disc as the upper pole descends.
-      const skirt = horizontal * Math.sin(angle) + extension * u ** 6
+      const skirt = bodyRadius * Math.sin(angle) + extension * u ** 6
       const r = Math.sin(Math.PI / 2 * u)
       // On stone, spread the extension alone until the equator arrives.
       // Narrowing the incoming body here pushes its pole back up at first touch.
-      radius[i] = typeof surface === 'object'
-        ? horizontal * Math.sin(angle) + extension * ((1 - flattened) * u ** 6 + flattened * r)
-        : (1 - flattened) * skirt + flattened * r * footprint / 2
+      const disc = preservePole ? bodyRadius * Math.sin(angle) + extension * r : r * footprint / 2
+      radius[i] = (1 - flattened) * skirt + flattened * disc
       const cap = Math.cos(angle) - Math.cos(arc)
       elevation[i] = vertical * profile(r, cap)
       width = Math.max(width, 2 * radius[i])
@@ -66,9 +70,8 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
         volume += Math.PI / 3 * (a * a + a * b + b * b) * (elevation[i - 1] - elevation[i])
       }
     }
-    const sector = 2 * Math.PI / sides
     let scale = retained / volume
-    if (typeof surface === 'object') scale *= sector / Math.sin(sector)
+    if (preservePole) scale *= sector / Math.sin(sector)
     for (let i = 0; i <= rings; i++) {
       // Let the centre round off as surface tension draws the rim inward.
       const distortion = flattened * Math.sin(Math.PI / 2 * i / rings) ** 4
