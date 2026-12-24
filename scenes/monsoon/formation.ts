@@ -64,8 +64,9 @@ export function pendantRelease(source: Source, rate: number) {
   const diameter = Math.cbrt(6 * (end.supplied - end.bridge) / Math.PI)
   const flight = prescribedRelease(diameter, end.gap, { elongation, initialSpeed: end.speed })
   const contact = Math.round((detach + flight.contact) * 1e6) / 1e6
-  function sample(time: number) {
+  function sample(time: number, rebounding = false) {
     const pendant = time < detach ? pendantAt(time) : undefined
+    const delivered = time >= contact && !rebounding
     // Retract to a rounded cap after pinch-off. Integral of (1-u)^p is
     // 1/(p+1), so shortening as p falls from 4 to 1 conserves the residue.
     const power = 4 - 3 * Math.min(1, Math.max(0, (time - detach) * 2 / thinning))
@@ -74,8 +75,8 @@ export function pendantRelease(source: Source, rate: number) {
       necking: !!pendant && time >= onset,
       supplied: pendant?.supplied ?? end.supplied,
       retained: pendant?.supplied ?? end.bridge,
-      airborne: !pendant && time < contact ? flight.volume : 0,
-      delivered: time >= contact ? flight.volume : 0 }
+      airborne: !pendant && !delivered ? flight.volume : 0,
+      delivered: delivered ? flight.volume : 0 }
   }
   const formation = { source, rate, elevation, detach, sample }
   return { ...flight, formation, contact,

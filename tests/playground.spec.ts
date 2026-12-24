@@ -220,8 +220,8 @@ test('the moving lower pole sets the same first response on both targets', async
     await expect(inspector).toContainText('Impact speed1.5019 m/s')
     await expect(inspector).toContainText('Gap0.000 mm')
     await expect(flight).toContainText('Height4.910 mm')
-    await expect(flight).toContainText('Airborne volume54.36 µL')
     const stone = surface === 'Stone'
+    await expect(flight).toContainText(stone ? 'Airborne volume0.00 µL' : 'Airborne volume54.36 µL')
     const capture = captureRegion(page, stone ? stoneStrip : puddleStrip)
     // At the instant of contact the footprint still has zero area. The
     // first measurable spread in Overview follows the geometric event.
@@ -602,8 +602,35 @@ async function revisitContact(page: Page, capture: () => Promise<PNG>, impact: P
   await interval.selectOption({ label: '10 ms' })
 }
 
-test('the stone darkens under the falling drop on the first contact frame', async ({ page }) => {
+test('the default stone stays dry around first touch and the compressed drop rises again', async ({ page }) => {
   await page.goto('/')
+  await page.getByLabel('Inspection view').selectOption('Surface-level')
+  const slider = page.getByRole('slider')
+  const sides = captureRegion(page, { x: 380, y: 410, width: 520, height: 80 })
+  // Compare against the incoming shadow immediately before contact.
+  await slider.fill('149950')
+  const dry = await sides()
+  const outside = (frame: PNG) => countChangedPixels(dry, frame, { right: 145 }) +
+    countChangedPixels(dry, frame, { left: 375 })
+  await buttons(page)('Jump to contact').click()
+  expect(outside(await sides())).toBeLessThan(10)
+  await slider.fill('151000')
+  expect(outside(await sides())).toBeLessThan(10)
+  const crown = captureRegion(page, { x: 610, y: 307, width: 60, height: 50 })
+  await slider.fill('163000')
+  expect(outside(await sides())).toBeGreaterThan(100)
+  const flat = await crown()
+  await slider.fill('187000')
+  expect(countChangedPixels(flat, await crown())).toBeGreaterThan(1000)
+  await slider.fill('163000')
+  expect(countChangedPixels(flat, await crown())).toBeLessThan(10)
+})
+
+test('the original stone preview still darkens on the first contact frame', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Inspector', { exact: true }).click()
+  await page.getByLabel('Stone sample').selectOption('Stone')
+  await page.getByText('Inspector', { exact: true }).click()
   const button = buttons(page)
   await button('Stone').click()
   const capture = captureRegion(page, stoneStrip)

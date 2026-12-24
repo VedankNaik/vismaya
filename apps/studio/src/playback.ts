@@ -1,5 +1,5 @@
 import { pendantRelease, prescribedRelease, prototypeRelease, duration, spreading, limestoneImpact,
-  type createScene, type Surface, type Release, type Source, type Wetting } from '@vismaya/monsoon'
+  stoneImpact, type StoneSample, type createScene, type Surface, type Release, type Source, type Wetting } from '@vismaya/monsoon'
 import { setupExperiments } from './experiment'
 import type { setupCamera } from './camera'
 
@@ -54,6 +54,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   const detail = document.querySelector<HTMLSelectElement>('#bead-detail')!
   const direction = document.querySelector<HTMLSelectElement>('#direction')!
   const stoneSample = document.querySelector<HTMLSelectElement>('#stone-sample')!
+  const selectedStone = () => stoneSample.value as StoneSample
   const depth = document.querySelector<HTMLSelectElement>('#depth')!
   const refill = document.querySelector<HTMLInputElement>('#refill-enabled')!
   const stoneMeasurements = document.querySelector<HTMLElement>('[aria-label="Stone measurements"]')!
@@ -73,12 +74,14 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   }
 
   function show(us: number, run = false) {
-    const end = Math.round(duration(surface, release) * perSecond)
+    const stone = selectedStone()
+    const end = Math.round(duration(surface, release, stone) * perSecond)
     timeUs = Math.max(0, Math.min(us, end))
     playing = run && timeUs < end
     if (!playing) start = undefined
     depth.disabled = !refill.checked
     const drop = placeDrop(surface, timeUs / perSecond, release, {
+      stone,
       wetting: wetting.value as Wetting, depth: refill.checked ? Number(depth.value) / 1000 : 0,
       rough: finish.value === '120 grit', reduced: detail.value === 'Reduced',
       direction: Number(direction.value) * Math.PI / 180,
@@ -86,8 +89,9 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     gap.textContent = millimetres(drop.gap)
     velocityLabel.textContent = timeUs >= contactUs ? 'Impact speed' : 'Speed'
     velocity.textContent = `${drop.speed.toFixed(4)} m/s`
-    width.textContent = timeUs > contactUs ? '—' : millimetres(drop.width)
-    length.textContent = timeUs > contactUs ? '—' : millimetres(drop.height)
+    const flying = timeUs <= contactUs || drop.response?.airborne
+    width.textContent = flying ? millimetres(drop.width) : '—'
+    length.textContent = flying ? millimetres(drop.height) : '—'
     const { feed } = drop
     if (feed) {
       document.querySelector('#neck')!.textContent = feed.necking ? `${(feed.neck * 2000).toFixed(3)} mm` : '—'
@@ -113,12 +117,15 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     }
     const limestone = surface === 'Limestone'
     document.querySelector<HTMLElement>('#rock')!.hidden = surface !== 'Stone' && !limestone
-    stoneMeasurements.hidden = button('stone-peak').hidden = !limestone
-    document.querySelector('#stone-validity')!.textContent = !limestone ? 'Choose Savonnières for uptake with the current release.'
+    const modeled = limestone || (surface === 'Stone' && stone !== 'Stone')
+    stoneMeasurements.hidden = button('stone-peak').hidden = !modeled
+    document.querySelector('#stone-validity')!.textContent = stone === 'Natural' ? 'Experimental · Attached recoil · No uptake or splash'
+      : stone === 'Repellent' ? 'Experimental · One bounce to the next contact · No residue'
+      : !limestone ? 'Choose Savonnières for uptake with the current release.'
       : limestoneImpact(release).reference ? 'Lee, 2 mm at 1 m/s · Calibrated peak and pinning · Approximated early spread, height, recoil and uptake'
         : 'Experimental · Savonnières limestone only · No splash'
-    if (limestone) {
-      document.querySelector('#stone-phase')!.textContent = uptake?.phase ?? '—'
+    if (modeled) {
+      document.querySelector('#stone-phase')!.textContent = uptake?.phase ?? drop.response?.phase ?? '—'
       document.querySelector('#contact-width')!.textContent = millimetres(deposit?.volume ? deposit.footprint : 0)
       document.querySelector('#cap-height')!.textContent = millimetres(deposit?.height)
       document.querySelector('#on-stone')!.textContent = preciseVolume(deposit?.volume)
@@ -147,13 +154,13 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
       const onGlass = (deposit?.volume ?? 0) + returned + attached
       document.querySelector('#deposited')!.textContent = onGlass >= 1e-9 ? microlitres(onGlass) : preciseVolume(onGlass)
     }
-    airborne.textContent = !feed && !deposit && !basin && timeUs > contactUs ? '—' : microlitres(drop.volume)
+    airborne.textContent = !feed && !deposit && !basin && !flying ? '—' : microlitres(drop.volume)
     target.textContent = surface
     for (const name of surfaces) button(name.toLowerCase()).ariaPressed = String((limestone ? 'Stone' : surface) === name)
     play.title = playing ? 'Pause' : timeUs === end ? 'Replay' : 'Play'
     play.setAttribute('aria-label', play.title)
     state.textContent = feed?.pendant ? feed.necking ? 'Necking' : 'Collecting'
-      : timeUs >= contactUs ? `${surface} contact` : 'Airborne'
+      : timeUs >= contactUs && !drop.response?.airborne ? `${surface} contact` : 'Airborne'
     clock.value = milliseconds(timeUs)
     const offset = timeUs - contactUs
     relative.value = (offset < 0 ? '−' : offset > 0 ? '+' : '') + milliseconds(Math.abs(offset))
@@ -207,7 +214,10 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     stoneSample.value = surface = 'Limestone'
     setRelease(prescribedRelease(0.002, 0.0522115))
   }
-  button('stone-peak').onclick = () => show(contactUs + Math.round(limestoneImpact(release).timeToMax * perSecond))
+  button('stone-peak').onclick = () => {
+    const impact = surface === 'Limestone' ? limestoneImpact(release) : stoneImpact(release)
+    show(contactUs + Math.round(impact.timeToMax * perSecond))
+  }
   stoneSample.onchange = () => button('stone').click()
   button('reference-drop').onclick = () => {
     finish.value = 'Smooth'
@@ -234,7 +244,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   }
   for (const name of surfaces) {
     button(name.toLowerCase()).onclick = () => {
-      surface = name === 'Stone' ? stoneSample.value as Surface : name
+      surface = name === 'Stone' && stoneSample.value === 'Limestone' ? 'Limestone' : name
       show(0)
     }
   }
@@ -254,7 +264,8 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     interval.selectedIndex = 0
     depth.value = '3'
     refill.checked = false
-    stoneSample.value = surface = 'Stone'
+    stoneSample.value = 'Natural'
+    surface = 'Stone'
     setRelease(prototypeRelease)
   }
   slider.oninput = () => show(slider.valueAsNumber)
@@ -276,7 +287,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     surface, timeUs, stepUs: Number(interval.value), speedDivisor: Number(speed.value),
     camera: camera.snapshot(), profile: detail.value === 'Reduced' ? 'Reduced' : 'Full',
     material: { wetting: wetting.value as Wetting, finish: finish.value, direction: Number(direction.value),
-      refill: refill.checked, depthMm: Number(depth.value), stone: stoneSample.value },
+      refill: refill.checked, depthMm: Number(depth.value), stone: selectedStone() },
     release: { diameter: prescribed.diameter, height: prescribed.height, initialSpeed: prescribed.initialSpeed,
       elongation: prescribed.elongation, drag: prescribed.drag },
     feed: release.formation ? { source: release.formation.source, rate: release.formation.rate } : null,

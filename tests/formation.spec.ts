@@ -62,6 +62,25 @@ test('one bounded feed becomes residue and a moving, stretched drop', async ({ p
   expect(await reading(page, 'Delivered')).toBe(volume)
 })
 
+test('a rebounding feed moves the delivered water back into flight until return', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Inspector', { exact: true }).click()
+  await page.getByLabel('Stone sample').selectOption('Repellent')
+  await feed(page, 'Dispenser', 50)
+  await button(page, 'Jump to contact').click()
+  const delivered = await reading(page, 'Delivered')
+  const residue = await reading(page, 'On source')
+  expect(delivered).toBeGreaterThan(0)
+  const slider = page.getByRole('slider')
+  await slider.fill(String(Number(await slider.inputValue()) + 50000))
+  expect(await reading(page, 'Delivered')).toBe(0)
+  expect(await reading(page, 'Airborne volume')).toBe(delivered)
+  expect(await reading(page, 'On source')).toBe(residue)
+  await slider.press('End')
+  expect(await reading(page, 'Airborne volume')).toBe(0)
+  expect(await reading(page, 'Delivered')).toBe(delivered)
+})
+
 test('the tile holds a narrowing neck, then a small residue above a visible gap', async ({ page }) => {
   await page.goto('/')
   await page.getByText('Inspector', { exact: true }).click()

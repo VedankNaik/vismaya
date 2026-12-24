@@ -1,4 +1,5 @@
-import { duration, pendantRelease, prescribedRelease, type Release, type Source, type Surface, type Wetting } from '@vismaya/monsoon'
+import { duration, pendantRelease, prescribedRelease, stoneSamples, type StoneSample,
+  type Release, type Source, type Surface, type Wetting } from '@vismaya/monsoon'
 import type { setupCamera } from './camera'
 
 declare const __SCENE_REVISION__: string
@@ -11,7 +12,7 @@ type Moment = {
   speedDivisor: number
   camera: ReturnType<ReturnType<typeof setupCamera>['snapshot']>
   profile: 'Full' | 'Reduced'
-  material: { wetting: Wetting, finish: string, direction: number, stone: string, refill: boolean, depthMm: number }
+  material: { wetting: Wetting, finish: string, direction: number, stone: StoneSample, refill: boolean, depthMm: number }
   release: Pick<Release, 'diameter' | 'height' | 'initialSpeed' | 'elongation' | 'drag'>
   feed: { source: Source, rate: number } | null
 }
@@ -44,7 +45,8 @@ function valid(moment: Moment) {
     (feed === null || (['Dispenser', 'Terracotta'].includes(feed.source) && setting(feed.rate, 1e-8, 1e-7, 1e9))) &&
     ['OTS', 'Glaco', 'Hydrophilic'].includes(m.wetting) && ['Smooth', '120 grit'].includes(m.finish) &&
     [0, 45].includes(m.direction) && [1.5, 3].includes(m.depthMm) && typeof m.refill === 'boolean' &&
-    ['Stone', 'Limestone'].includes(m.stone) && (!['Stone', 'Limestone'].includes(surface) || m.stone === surface) &&
+    stoneSamples.includes(m.stone) &&
+    (surface !== 'Stone' || m.stone !== 'Limestone') && (surface !== 'Limestone' || m.stone === 'Limestone') &&
     [null, 'Overview', 'Stone', 'Puddle', 'Macro', 'Source macro', 'Profile', 'Top-down', 'Surface-level', 'Tracking'].includes(c.preset) &&
     [null, 'Stone', 'Puddle'].includes(c.closeUp) && c.fov === 32 && range(c.zoom, 0.001, 100) &&
     [c.flying, c.laboratory, c.sourceView, c.fitPath, c.tracking].every(v => typeof v === 'boolean') &&
@@ -93,7 +95,7 @@ export function setupExperiments(snapshot: () => Moment, restore: (data: Moment,
       const { release, feed } = data
       const fall = prescribedRelease(release.diameter, release.height, release)
       const active = feed ? pendantRelease(feed.source, feed.rate) : fall
-      if (data.timeUs > Math.round(duration(data.surface, active) * 1e6)) throw new Error()
+      if (data.timeUs > Math.round(duration(data.surface, active, data.material.stone) * 1e6)) throw new Error()
       restore(data, fall, active)
       message.textContent = 'Loaded and paused.'
     } catch {

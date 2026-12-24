@@ -9,3 +9,9 @@ export function smooth(x: number) {
   const t = Math.min(1, Math.max(0, x))
   return t * t * (3 - 2 * t)
 }
+
+// Remaining fraction of excess width, starting at rest at maximum spread.
+export function dampedReturn(elapsed: number, decay: number) {
+  const phase = Math.PI * elapsed
+  return Math.exp(-decay * elapsed) * (Math.cos(phase) + decay / Math.PI * Math.sin(phase))
+}
