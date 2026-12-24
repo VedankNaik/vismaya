@@ -1,6 +1,39 @@
 import { expect, test } from '@playwright/test'
 import { PNG } from 'pngjs'
 
+test('uncoated stone starts from the pole, flattens and recovers without losing water', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Inspector', { exact: true }).click()
+  const slider = page.getByRole('slider')
+  const width = async () => parseFloat(await page.locator('#contact-width').innerText())
+  const height = async () => parseFloat(await page.locator('#cap-height').innerText())
+  await page.getByRole('button', { name: 'Jump to contact' }).click()
+  expect(await width()).toBe(0)
+  expect(await height()).toBe(8)
+  const volume = await page.locator('#on-stone').innerText()
+  await slider.fill('150050')
+  // The incoming sphere descends 0.074 mm in this step.
+  expect(await width()).toBeCloseTo(2 * Math.sqrt(2 * 4 * 0.074), 1)
+  expect(await height()).toBeLessThan(8)
+  await slider.fill('151000')
+  expect(await width()).toBeLessThan(8)
+  expect(await height()).toBeLessThan(7)
+  await page.getByRole('button', { name: 'Peak spread' }).click()
+  const peak = await width()
+  const flat = await height()
+  expect(peak).toBeGreaterThan(8)
+  expect(flat).toBeLessThan(3)
+  await expect(page.locator('#on-stone')).toHaveText(volume)
+  await slider.fill('188000')
+  expect(await width()).toBeLessThan(0.7 * peak)
+  expect(await height()).toBeGreaterThan(2 * flat)
+  await expect(page.locator('#gap')).toHaveText('0.000 mm')
+  await expect(page.locator('#on-stone')).toHaveText(volume)
+  await slider.press('End')
+  expect(await height()).toBeLessThan(6)
+  await expect(page.locator('#on-stone')).toHaveText(volume)
+})
+
 for (const surface of ['Stone', 'Puddle']) {
   test(`the first ${surface} response starts under the 4.7 mm drip and expands from there`, async ({ page }) => {
     await page.goto('/')

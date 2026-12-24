@@ -23,6 +23,42 @@ async function load(page: Page, data: unknown) {
   })
 }
 
+test('the coated sample releases the drop, replays in midair and stops at the next touch', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Inspector', { exact: true }).click()
+  const sample = page.getByLabel('Stone sample')
+  await expect(sample).toHaveValue('Natural')
+  await sample.selectOption('Repellent')
+  await page.getByLabel('Inspection view').selectOption('Surface-level')
+  const slider = page.getByRole('slider')
+  const ground = async () => PNG.sync.read(await page.screenshot({
+    clip: { x: 390, y: 340, width: 500, height: 160 },
+  }))
+  const dry = await ground()
+  await button(page, 'Jump to contact').click()
+  const contact = await ground()
+  await button(page, 'Peak spread').click()
+  await expect(page.locator('#airborne')).toHaveText('0.00 µL')
+  expect(parseFloat(await page.locator('#contact-width').innerText())).toBeGreaterThan(8)
+  await slider.fill('265000')
+  await expect(page.getByLabel('Drop state')).toHaveText('Airborne')
+  await expect(page.locator('#airborne')).toHaveText('268.08 µL')
+  await expect(page.locator('#on-stone')).toHaveText('0.000 µL')
+  expect(parseFloat(await page.locator('#gap').innerText())).toBeGreaterThan(5)
+  expectSameView(dry, await ground())
+  const data = await save(page)
+  await button(page, 'Reset').click()
+  await expect(sample).toHaveValue('Natural')
+  await load(page, data)
+  await expect(sample).toHaveValue('Repellent')
+  await expect(slider).toHaveValue('265000')
+  expectSameView(dry, await ground())
+  await slider.press('End')
+  await expect(page.getByLabel('Drop state')).toHaveText('Stone contact')
+  await expect(page.locator('#gap')).toHaveText('0.000 mm')
+  expectSameView(contact, await ground())
+})
+
 test('invalid files preserve the applied feed, lighting, clock and camera', async ({ page }) => {
   await page.goto('/')
   await page.getByText('Inspector', { exact: true }).click()

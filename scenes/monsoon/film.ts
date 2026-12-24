@@ -3,6 +3,9 @@ import type { Release } from './formation'
 import { glassProfile, type Wetting } from './glass'
 import { limestoneImpact, limestoneProfile, pinnedEdge } from './limestone'
 import { smooth } from './spread'
+import type { stoneProfile } from './stone'
+
+type FilmSurface = Wetting | 'Limestone' | ReturnType<typeof stoneProfile>
 
 const rings = 64
 const sides = 96
@@ -16,7 +19,8 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
   const elevation = new Float64Array(rings + 1)
   const outlines = new WeakMap<Release, Float64Array>()
 
-  function surfaceProfile(release: Release, age: number, sample: Wetting | 'Limestone') {
+  function surfaceProfile(release: Release, age: number, sample: FilmSurface) {
+    if (typeof sample !== 'string') return { ...sample, edge: undefined }
     if (sample !== 'Limestone') return { ...glassProfile(release, age, sample), edge: undefined }
     let edge = outlines.get(release)
     if (!edge) {
@@ -26,7 +30,7 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
     return { ...limestoneProfile(release, age), edge }
   }
 
-  function sample(release: Release, age: number, surface: Wetting | 'Limestone', retained: number) {
+  function sample(release: Release, age: number, surface: FilmSurface, retained: number) {
     const { horizontal, vertical, speed } = release.sample(release.contact)
     const { footprint, profile, edge } = surfaceProfile(release, age, surface)
     const cut = Math.min(1, speed * age / vertical)
@@ -44,7 +48,11 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
       // redistribute the rings across the disc as the upper pole descends.
       const skirt = horizontal * Math.sin(angle) + extension * u ** 6
       const r = Math.sin(Math.PI / 2 * u)
-      radius[i] = (1 - flattened) * skirt + flattened * r * footprint / 2
+      // On stone, spread the extension alone until the equator arrives.
+      // Narrowing the incoming body here pushes its pole back up at first touch.
+      radius[i] = typeof surface === 'object'
+        ? horizontal * Math.sin(angle) + extension * ((1 - flattened) * u ** 6 + flattened * r)
+        : (1 - flattened) * skirt + flattened * r * footprint / 2
       const cap = Math.cos(angle) - Math.cos(arc)
       elevation[i] = vertical * profile(r, cap)
       width = Math.max(width, 2 * radius[i])
@@ -58,7 +66,9 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
         volume += Math.PI / 3 * (a * a + a * b + b * b) * (elevation[i - 1] - elevation[i])
       }
     }
+    const sector = 2 * Math.PI / sides
     let scale = retained / volume
+    if (typeof surface === 'object') scale *= sector / Math.sin(sector)
     for (let i = 0; i <= rings; i++) {
       // Let the centre round off as surface tension draws the rim inward.
       const distortion = flattened * Math.sin(Math.PI / 2 * i / rings) ** 4
@@ -71,7 +81,6 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
     }
     // The rock edge breaks axial symmetry. Integrate each triangle's
     // signed projection onto the ground times its mean elevation.
-    const sector = 2 * Math.PI / sides
     let meshVolume = volume * scale * Math.sin(sector) / sector
     if (edge && retained > 0) {
       const indices = geometry.index!.array

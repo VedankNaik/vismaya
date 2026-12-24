@@ -6,6 +6,12 @@ Follow [one falling drop](https://github.com/VedankNaik/vismaya/issues/2) and wa
 
 From the repository root, use Node.js 24 and pnpm 12. Run `pnpm install --frozen-lockfile` once. Then run `pnpm dev` to open the studio in your default browser. Keep the Vite terminal running during review.
 
+## Watch the drop recoil
+
+Press **Reset**, select **Surface-level** and set **Speed** to **1/16×**. Press **Contact** and **Play**. The wet mark grows from the first touch. The rim moves inward and the centre rises while the base stays attached. Open **Inspector** and press **Peak spread** to inspect the thinnest part of the motion.
+
+For a full bounce choose **Stone sample → Water-repellent coating**, then **Tracking**, **Contact** and **Play**. Playback ends at the next touch. **Uncoated stone** is the default and holds at +100 ms. Both are [experimental responses](../../research/monsoon/stone.md). Choose **Original preview** for the earlier compression and wet mark, or **Savonnières** for porous uptake.
+
 ## Reopen a local experiment
 
 Open **Inspector** and click **Save experiment**. The JSON records the last applied inputs and the displayed frame. Edit fields and press **Apply release** or **Start feed** first if those changes should be included. Choose **Load JSON** to restore the paused frame, including a manually orbited or flown camera. The file stays on the device. Unsupported versions, out-of-range settings, times beyond the run and files larger than 16 KiB leave the current experiment intact.
