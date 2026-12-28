@@ -15,18 +15,18 @@ export function stoneImpact(release: Release) {
   const { diameter, period } = release
   const { speed, horizontal, vertical } = release.sample(release.contact)
   const weber = density * speed ** 2 * diameter / tension
-  const maxWidth = diameter * Math.min(2.25, Math.max(1.65, 0.72 * weber ** 0.25))
+  const spreadScale = diameter * Math.min(2.25, Math.max(1.65, 0.72 * weber ** 0.25))
   const curvature = horizontal ** 2 / vertical
-  // initialSpread gives radius² ≈ maxWidth² t / (2 timeToMax).
+  // initialSpread gives radius² ≈ spreadScale² t / (2 timeToMax).
   // Match the descending ellipsoid's radius² ≈ 2 curvature U t.
-  const timeToMax = tick(maxWidth ** 2 / (4 * curvature * speed))
+  const timeToMax = tick(spreadScale ** 2 / (4 * curvature * speed))
   const recoilTime = 0.37 * period
   const lift = tick(timeToMax + recoilTime)
   // One illustrative bounce on the coating. Round the return to the
   // scene clock, then use the same interval for both roots of the arc.
   const restitution = Math.min(0.32, 1.5 * timeToMax / recoilTime)
   const flight = tick(2 * restitution * speed / gravity)
-  return { maxWidth, timeToMax, recoilTime, lift, flight, landing: tick(lift + flight), restitution }
+  return { spreadScale, timeToMax, recoilTime, lift, flight, landing: tick(lift + flight), restitution }
 }
 
 // The coated drop keeps a free, retracting contact line.
@@ -35,7 +35,7 @@ function ridge(r: number, centre: number, width: number) {
 }
 
 export function stoneProfile(release: Release, age: number, coated: boolean) {
-  const { maxWidth, timeToMax, recoilTime, lift, flight, landing, restitution } = stoneImpact(release)
+  const { spreadScale, timeToMax, recoilTime, lift, flight, landing, restitution } = stoneImpact(release)
   // On the coating, retrace the contact radius while the ridge travels
   // inward. Match the pole's speed scaled by restitution at lift-off.
   let shapeTime = age
@@ -49,7 +49,7 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
   let phase = age < timeToMax ? 'Spreading' : 'Recoiling'
   if (age >= lift) phase = coated ? 'Return' : 'Settling'
   if (airborne) phase = age < lift + flight / 2 ? 'Rising' : 'Falling'
-  const spread = initialSpread(shapeTime, timeToMax, maxWidth)
+  const spread = initialSpread(shapeTime, timeToMax, spreadScale)
   const waveTime = (age - timeToMax) / recoilTime
   const elapsed = Math.max(0, waveTime)
   const inward = smooth(elapsed)
@@ -57,7 +57,7 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
   if (!coated) {
     // Retain the geometric first touch. Extra radial runout begins
     // only once the incoming body is feeding the sheet.
-    const runout = 0.14 * smooth((maxWidth / release.diameter - 1.65) / 0.6)
+    const runout = 0.14 * smooth((spreadScale / release.diameter - 1.65) / 0.6)
     const diameter = spread.diameter * (1 + runout * smooth((spread.progress - 0.13) / 0.55))
     const footprint = diameter * (1 - 0.045 * inward)
     const pinning = 0.8 * sheet
@@ -68,8 +68,7 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
       return (1 - sheet) * cap ** (1 + skirt) + sheet * taper
     }
     return { footprint, profile, shapeTime, airborne, gap, phase, sheet, pinning, wetRadius,
-      filmLight: smooth((spread.progress - 0.065) / 0.22),
-      pinnedRadius: maxWidth * (1 + runout) / 2, waveAge: Math.max(0, age - 0.48 * timeToMax) }
+      progress: spread.progress, pinnedRadius: spreadScale * (1 + runout) / 2, waveAge: Math.max(0, age - 0.48 * timeToMax) }
   }
   const centre = 0.8 - 0.35 * inward
   const width = 0.17 + 0.2 * inward
@@ -84,6 +83,6 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
     const film = taper * (0.48 + strength * ridge(r, centre, width) + ripples * wake)
     return (1 - sheet) * cap + sheet * film
   }
-  return { footprint: spread.diameter, profile, shapeTime, airborne, gap, phase, sheet, filmLight: sheet,
+  return { footprint: spread.diameter, profile, shapeTime, airborne, gap, phase, sheet, progress: spread.progress,
     pinning: 0, wetRadius: 0, pinnedRadius: 0, waveAge: 0 }
 }

@@ -63,10 +63,12 @@ export function createFilmWaves(release: Release, radius: number, edge: Float64A
     frequency[i] = Math.sqrt((gravity + tension * k * k / density) * k * Math.tanh(k * depth))
     damping[i] = 3 * Math.sqrt(tension / (density * radius ** 3)) + 0.000014 * k ** 2
   }
-  transform(field, basis, scratch)
-  transform(scratch, basis, initial)
-  transform(amplitudes, basis, scratch)
-  transform(scratch, basis, sine)
+  function transform2D(input: Float64Array, matrix: Float64Array, output: Float64Array) {
+    transform(input, matrix, scratch)
+    transform(scratch, matrix, output)
+  }
+  transform2D(field, basis, initial)
+  transform2D(amplitudes, basis, sine)
   initial[0] = 0 // the mean depth comes from the volume of the release
   sine[0] = 0
   for (let i = 1; i < count; i++) sine[i] /= frequency[i]
@@ -85,8 +87,7 @@ export function createFilmWaves(release: Release, radius: number, edge: Float64A
       const phase = frequency[i] * time
       amplitudes[i] = (initial[i] * Math.cos(phase) + sine[i] * Math.sin(phase)) * Math.exp(-damping[i] * time)
     }
-    transform(amplitudes, inverse, scratch)
-    transform(scratch, inverse, field)
+    transform2D(amplitudes, inverse, field)
     // Keep a continuous film through deep troughs. The final triangle
     // integration restores the release volume after this limit.
     return (x: number, z: number) => Math.max(0.08, 1 + weight * sample(x, z))
