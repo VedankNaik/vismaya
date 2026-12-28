@@ -10,7 +10,7 @@ The [next review](https://github.com/VedankNaik/vismaya/issues/35) found that th
 
 - Use the same incoming ellipsoid on both samples. With horizontal radius a, vertical radius b and impact speed U, its pole has curvature radius R = a²/b. Descending a distance Ut through a plane gives contact radius squared a²(2Ut/b − (Ut/b)²). Match the leading term 2RUt. This geometric estimate omits air cushioning and the dynamics of the contact line.
 - Use diameter D and Weber number We = ρU²D/σ. The peak diameter M is D times 0.72 We^¼ bounded between 1.65 and 2.25 diameters. Time to peak T = M²/(4RU), rounded to a microsecond, gives that initial slope for diameter M√(p(2−p)) at p = t/T. Distribute the radial extension from the skirt towards the equator. Scale the swept mesh vertically to retain the volume, accounting for the polygonal cross section.
-- **Uncoated stone** lets the edge retreat once to 91% of M over an interval τ equal to 0.37 of the incoming free-drop mode period. The grain sampled around the widest circle perturbs the outline. The inspector reports the nominal diameter. The film tapers at the edge and a raised rim moves inward. At x intervals after peak spread its centre is at 0.8(1 − x^1.3) times the current radius. A mirrored ridge keeps the slope level on the axis. This pair merges at x = 1, travels outward and dissipates. Two smaller waves perturb the reflection. Integrating the displaced triangles and rescaling the heights preserves the supplied volume. Hold at +100 ms.
+- **Uncoated stone** lets the edge retreat once to 91% of M over an interval τ equal to 0.37 of the incoming free-drop mode period. The grain sampled around the widest circle perturbs the outline. The film tapers at the edge and a raised rim moves inward. At x intervals after peak spread its centre is at 0.8(1 − x^1.3) times the current radius. A mirrored ridge keeps the slope level on the axis. This pair merges at x = 1, travels outward and dissipates. Two smaller waves perturb the reflection. A damp mark remains where the water receded. Hold at +100 ms.
 - **Water-repellent coating** retracts the contact line over the same interval τ while the ridge moves inward. For remaining fraction q, sample the spreading radius at Tq² + eτq(1−q). Set e to the smaller of 0.32 and 1.5T/τ to keep the shape time monotone. Leave at eU and follow a gravity-only arc for 2eU/g, rounded to a microsecond. Hold at the next touch. The incoming axes stay fixed during this hop. The inspector keeps the first impact speed. The airborne volume leaves the surface ledger until return.
 
 The limits on width, timing, rim shape, damping and restitution are visual choices. The controls allow prescribed releases from 1 to 8 mm and the existing pendant sources. The model assumes an intact drop for all of them. It cannot predict splashing, absorption, adhesion thresholds or subsequent bounces. There is no matched measurement, uncertainty estimate or independent physical error bound for these two responses.
@@ -24,11 +24,11 @@ Use seed 1, daylight and Reset. The 8 mm sphere starts from rest 110.3625 mm abo
 | 0 ms | 0 mm | 8.000 mm | 0 mm |
 | +0.05 ms | 1.533 mm | 7.927 mm | 0 mm |
 | +1 ms | 6.736 mm | 6.777 mm | 0 mm |
-| +13.761 ms | 18.000 mm | 1.808 mm | 0 mm |
-| +38 ms | 16.380 mm | 5.265 mm | 0 mm |
-| +87 ms | 16.380 mm | 1.815 mm | 11.297 mm |
+| +13.761 ms | 17.994 mm | 1.808 mm | 0 mm |
+| +38 ms | 16.375 mm | 5.265 mm | 0 mm |
+| +87 ms | 16.374 mm | 1.815 mm | 11.297 mm |
 
-**Quantitative check.** These are inspector samples at 0.001 mm display resolution. The upper surface is the highest point, which can be on the rim. The attached mesh reports 268.083 µL at contact, peak and recoil, matching the release within 0.001 µL. The coating lifts at +38.107 ms and returns at +134.107 ms.
+**Quantitative check.** These are inspector samples at 0.001 mm display resolution. The upper surface is the highest point, which can be on the rim. For the grain-dependent outline, integrate the signed triangle projections, rescale the heights to conserve volume, then measure the corrected triangles again to obtain the equal-area diameter and retained water. The inspector reports 268.083 µL at contact, peak and recoil, matching the release within 0.001 µL. The coating lifts at +38.107 ms and returns at +134.107 ms.
 
 **Functional check.** The browser tests compare the shadow before contact with the first wet frame, measure the upper silhouette during recoil, step backward, and save and restore the coated drop in flight. Reset selects uncoated stone. The original first-frame darkening test runs on its explicit preview.
 
@@ -36,7 +36,7 @@ Use seed 1, daylight and Reset. The 8 mm sphere starts from rest 110.3625 mm abo
 
 ## Frame intervals after the recoil revision
 
-On 28 December 2026, repeat the protocol below. Chrome 159 WebGPU averaged 16.7 ms on Original preview, uncoated stone and coating (180, 180 and 181 intervals). Chromium 160 WebGL 2 averaged 105.7, 153.3 and 167.5 ms (29, 20 and 19 intervals). The fallback still misses the 33.3 ms target. Compare samples within each run because browser scheduling varied between sessions. Uncoated stone now reuses a grain outline per release and peak radius, with a second pass over the triangles on the CPU to measure volume. The render pass count and mesh resolution are unchanged.
+The 28 December 2026 run used the protocol below. Chrome 159 WebGPU averaged 16.7 ms on Original preview, uncoated stone and coating (181 intervals each). Chromium 160 WebGL 2 averaged 93.9, 131.9 and 146.2 ms (33, 24 and 22 intervals). The fallback still misses the 33.3 ms target. Compare samples within each run because browser scheduling varied between sessions. Uncoated stone reuses a grain outline per release and peak radius. The CPU integrates the triangles twice per sample during pinning. The render pass count and mesh resolution are unchanged.
 
 ### Previous preview at 9b6cc88
 

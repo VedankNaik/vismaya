@@ -51,7 +51,8 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
   if (age >= lift) phase = coated ? 'Return' : 'Settling'
   if (airborne) phase = age < lift + flight / 2 ? 'Rising' : 'Falling'
   const spread = initialSpread(shapeTime, timeToMax, maxWidth)
-  const elapsed = Math.max(0, age - timeToMax) / recoilTime
+  const waveTime = (age - timeToMax) / recoilTime
+  const elapsed = Math.max(0, waveTime)
   const inward = smooth(elapsed)
   // The rough surface arrests the contact line. Most of the return
   // motion is liquid flowing inside that outline, not a moving base.
@@ -62,7 +63,6 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
   const strength = 1 - smooth((elapsed - 1) / 0.9)
   // Smaller waves trail the advancing rim and the returning crest.
   // Their slopes remain visible in reflection after the leading wave passes.
-  const waveTime = (age - timeToMax) / recoilTime
   const ripples = 0.07 * (1 - smooth((waveTime - 0.5) / 1.9))
   function profile(r: number, cap: number) {
     // A finite slope at the wet edge replaces the vertical disc wall.
@@ -71,8 +71,7 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
     const film = taper * (0.48 + strength * ridge(r, centre, width) + ripples * wake)
     return (1 - sheet) * cap + sheet * film
   }
-  // Blend in the grain as the sheet forms. Keep the dark stain inside
-  // the contact line even where pinning draws the edge inward.
+  // Keep a stain just inside the widest reach after the water recedes.
   const pinning = coated ? 0 : 0.6 * sheet
   const wetRadius = coated ? 0 : spread.diameter / 2 * (1 - 0.1 * pinning)
   return { footprint, profile, shapeTime, airborne, gap, phase, sheet, pinning, wetRadius, pinnedRadius: maxWidth / 2 }
