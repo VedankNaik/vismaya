@@ -21,22 +21,54 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
   const points = geometry.getAttribute('position')
   const radius = new Float64Array(rings + 1)
   const elevation = new Float64Array(rings + 1)
-  const outlines = new WeakMap<Release, Float64Array>()
+  const outlines = new WeakMap<Release, Map<number, Float64Array>>()
+
+  function outline(release: Release, radius: number) {
+    let samples = outlines.get(release)
+    if (!samples) {
+      samples = new Map()
+      outlines.set(release, samples)
+    }
+    let edge = samples.get(radius)
+    if (!edge) {
+      edge = pinnedEdge(sides, radius, grainAt)
+      samples.set(radius, edge)
+    }
+    return edge
+  }
 
   function surfaceProfile(release: Release, age: number, sample: FilmSurface) {
-    if (typeof sample !== 'string') return { ...sample, edge: undefined, preservePole: true }
-    if (sample !== 'Limestone') return { ...glassProfile(release, age, sample), edge: undefined, preservePole: false }
-    let edge = outlines.get(release)
-    if (!edge) {
-      edge = pinnedEdge(sides, limestoneImpact(release).maxWidth / 2, grainAt)
-      outlines.set(release, edge)
+    if (typeof sample !== 'string') {
+      const edge = sample.pinning ? outline(release, sample.pinnedRadius) : undefined
+      const edgeWeight = (r: number) => sample.pinning * r ** 2
+      return { ...sample, edge, preservePole: true, edgeWeight }
     }
-    return { ...limestoneProfile(release, age), edge, preservePole: false }
+    if (sample !== 'Limestone') return { ...glassProfile(release, age, sample), edge: undefined, preservePole: false }
+    const edge = outline(release, limestoneImpact(release).maxWidth / 2)
+    const edgeWeight = (r: number, flattened: number) => flattened * r ** 4
+    return { ...limestoneProfile(release, age), edge, preservePole: false, edgeWeight }
+  }
+
+  // Signed projections cancel overhangs. Their sum gives the contact
+  // area, and weighting each by its mean elevation gives water volume.
+  function measureFilm() {
+    const indices = geometry.index!.array
+    let area = 0
+    let volume = 0
+    for (let i = 0; i < indices.length; i += 3) {
+      const a = indices[i], b = indices[i + 1], c = indices[i + 2]
+      const twiceArea = (points.getZ(b) - points.getZ(a)) * (points.getX(c) - points.getX(a))
+        - (points.getX(b) - points.getX(a)) * (points.getZ(c) - points.getZ(a))
+      area += twiceArea
+      volume += twiceArea * (points.getY(a) + points.getY(b) + points.getY(c))
+    }
+    return { footprint: Math.sqrt(2 * area / Math.PI), volume: volume / 6 }
   }
 
   function sample(release: Release, age: number, surface: FilmSurface, retained: number) {
     const { horizontal, vertical, speed } = release.sample(release.contact)
-    const { footprint, profile, edge, preservePole } = surfaceProfile(release, age, surface)
+    const shape = surfaceProfile(release, age, surface)
+    const { footprint, profile, edge, preservePole } = shape
     const cut = Math.min(1, speed * age / vertical)
     const arc = Math.acos(cut - 1)
     const flattened = smooth(cut)
@@ -74,7 +106,8 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
     if (preservePole) scale *= sector / Math.sin(sector)
     for (let i = 0; i <= rings; i++) {
       // Let the centre round off as surface tension draws the rim inward.
-      const distortion = flattened * Math.sin(Math.PI / 2 * i / rings) ** 4
+      const radial = Math.sin(Math.PI / 2 * i / rings)
+      const distortion = shape.edge ? shape.edgeWeight(radial, flattened) : 0
       for (let j = 0; j <= sides; j++) {
         const angle = 2 * Math.PI * j / sides
         const r = radius[i] * (edge ? 1 + distortion * (edge[j % sides] - 1) : 1)
@@ -82,27 +115,17 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
           elevation[i] * scale, r * Math.sin(angle))
       }
     }
-    // The rock edge breaks axial symmetry. Integrate each triangle's
-    // signed projection onto the ground times its mean elevation.
-    let meshVolume = volume * scale * Math.sin(sector) / sector
+    let measured = { footprint, volume: volume * scale * Math.sin(sector) / sector }
     if (edge && retained > 0) {
-      const indices = geometry.index!.array
-      let sum = 0
-      for (let i = 0; i < indices.length; i += 3) {
-        const a = indices[i], b = indices[i + 1], c = indices[i + 2]
-        const area = (points.getZ(b) - points.getZ(a)) * (points.getX(c) - points.getX(a))
-          - (points.getX(b) - points.getX(a)) * (points.getZ(c) - points.getZ(a))
-        sum += area * (points.getY(a) + points.getY(b) + points.getY(c))
-      }
-      const correction = retained / (sum / 6)
+      const correction = retained / measureFilm().volume
       for (let i = 0; i < points.count; i++) points.setY(i, points.getY(i) * correction)
       scale *= correction
-      meshVolume = sum / 6 * correction
+      measured = measureFilm()
     }
     points.needsUpdate = true
     geometry.computeVertexNormals()
     geometry.computeBoundingSphere()
-    return { width, height: height * scale, crest, footprint, compression: flattened, volume: meshVolume }
+    return { width, height: height * scale, crest, compression: flattened, ...measured }
   }
   return { geometry, sample }
 }

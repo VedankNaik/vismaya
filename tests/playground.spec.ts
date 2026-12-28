@@ -622,6 +622,19 @@ test('the default stone stays dry around first touch and the compressed drop ris
   const flat = await crown()
   await slider.fill('187000')
   expect(countChangedPixels(flat, await crown())).toBeGreaterThan(1000)
+  // Daylight reflected by shallow water on either side of the rising
+  // centre. A bare dark stain here would still pass the crown check.
+  const shoulders = await captureRegion(page, { x: 475, y: 418, width: 330, height: 12 })()
+  for (const start of [0, 285]) {
+    let sky = 0
+    for (let y = 0; y < shoulders.height; y++) {
+      for (let x = start; x < start + 45; x++) {
+        const i = (y * shoulders.width + x) * 4
+        if (shoulders.data[i + 2] - shoulders.data[i] > 8) sky++
+      }
+    }
+    expect(sky).toBeGreaterThan(100)
+  }
   await slider.fill('163000')
   expect(countChangedPixels(flat, await crown())).toBeLessThan(10)
 })
