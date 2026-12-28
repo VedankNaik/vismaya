@@ -27,12 +27,21 @@ test('uncoated stone starts from the pole, flattens and recovers without losing 
   expect(flat).toBeLessThan(3)
   await expect(page.locator('#on-stone')).toHaveText(volume)
   await slider.fill('188000')
-  expect(await width()).toBeLessThan(0.7 * peak)
-  expect(await height()).toBeGreaterThan(2 * flat)
+  // A local crest rises inside a wide wet sheet. Pulling the entire
+  // contact line back to half its width made it look like a rubber ball.
+  const sheet = await width()
+  const crest = await height()
+  expect(sheet).toBeGreaterThan(0.85 * peak)
+  expect(sheet).toBeLessThan(peak)
+  expect(crest).toBeGreaterThan(2 * flat)
+  expect(crest).toBeLessThan(6)
   await expect(page.locator('#gap')).toHaveText('0.000 mm')
   await expect(page.locator('#on-stone')).toHaveText(volume)
-  await slider.press('End')
-  expect(await height()).toBeLessThan(6)
+  for (const t of [210000, 230000, 250000]) {
+    await slider.fill(String(t))
+    expect(Math.abs(await width() - sheet)).toBeLessThan(0.05 * peak)
+    expect(await height()).toBeLessThan(0.65 * crest)
+  }
   await expect(page.locator('#on-stone')).toHaveText(volume)
 })
 

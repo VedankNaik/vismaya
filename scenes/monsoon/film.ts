@@ -21,22 +21,35 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
   const points = geometry.getAttribute('position')
   const radius = new Float64Array(rings + 1)
   const elevation = new Float64Array(rings + 1)
-  const outlines = new WeakMap<Release, Float64Array>()
+  const outlines = new WeakMap<Release, Map<number, Float64Array>>()
+
+  function outline(release: Release, radius: number) {
+    let samples = outlines.get(release)
+    if (!samples) {
+      samples = new Map()
+      outlines.set(release, samples)
+    }
+    let edge = samples.get(radius)
+    if (!edge) {
+      edge = pinnedEdge(sides, radius, grainAt)
+      samples.set(radius, edge)
+    }
+    return edge
+  }
 
   function surfaceProfile(release: Release, age: number, sample: FilmSurface) {
-    if (typeof sample !== 'string') return { ...sample, edge: undefined, preservePole: true }
-    if (sample !== 'Limestone') return { ...glassProfile(release, age, sample), edge: undefined, preservePole: false }
-    let edge = outlines.get(release)
-    if (!edge) {
-      edge = pinnedEdge(sides, limestoneImpact(release).maxWidth / 2, grainAt)
-      outlines.set(release, edge)
+    if (typeof sample !== 'string') {
+      const edge = sample.pinning ? outline(release, sample.pinnedRadius) : undefined
+      return { ...sample, edge, preservePole: true }
     }
-    return { ...limestoneProfile(release, age), edge, preservePole: false }
+    if (sample !== 'Limestone') return { ...glassProfile(release, age, sample), edge: undefined, preservePole: false, pinning: 0 }
+    const edge = outline(release, limestoneImpact(release).maxWidth / 2)
+    return { ...limestoneProfile(release, age), edge, preservePole: false, pinning: 1 }
   }
 
   function sample(release: Release, age: number, surface: FilmSurface, retained: number) {
     const { horizontal, vertical, speed } = release.sample(release.contact)
-    const { footprint, profile, edge, preservePole } = surfaceProfile(release, age, surface)
+    const { footprint, profile, edge, preservePole, pinning } = surfaceProfile(release, age, surface)
     const cut = Math.min(1, speed * age / vertical)
     const arc = Math.acos(cut - 1)
     const flattened = smooth(cut)
@@ -74,7 +87,8 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
     if (preservePole) scale *= sector / Math.sin(sector)
     for (let i = 0; i <= rings; i++) {
       // Let the centre round off as surface tension draws the rim inward.
-      const distortion = flattened * Math.sin(Math.PI / 2 * i / rings) ** 4
+      const radial = Math.sin(Math.PI / 2 * i / rings)
+      const distortion = pinning * (preservePole ? radial ** 2 : flattened * radial ** 4)
       for (let j = 0; j <= sides; j++) {
         const angle = 2 * Math.PI * j / sides
         const r = radius[i] * (edge ? 1 + distortion * (edge[j % sides] - 1) : 1)

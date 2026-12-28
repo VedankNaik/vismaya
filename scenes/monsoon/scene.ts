@@ -10,7 +10,6 @@ import type { Release } from './formation'
 import { createSource } from './source'
 import { createFilm } from './film'
 import { stoneImpact, stoneProfile, type StoneSample } from './stone'
-import { smooth } from './spread'
 import { createBeads, glassBreakup } from './splash'
 import { basinImpact, createBasin, shoreline } from './basin'
 import { spreading, type Wetting } from './glass'
@@ -152,19 +151,23 @@ export function createScene() {
   const shade = mix(1, smoothstep(beadRadius, beadRadius.mul(2.25), distance(positionWorld, dropCenter)), beadScaleY.mul(0.64))
   const maps = stoneTextures(landing.Stone.x)
   const uv = positionWorld.xz.mul(stoneFrequency).add(0.5)
-  const grain = texture(maps.grain, uv).r
-  const patches = texture(maps.patches, uv).r
-  const cracks = smoothstep(0.08, 0.26, patches).oneMinus()
-  const pigment = grain.add(patches.sub(0.5).mul(0.34)).sub(cracks.mul(0.23))
-  const mineral = mix(color(0x302e2b), color(0xbeaf99), smoothstep(0.2, 0.8, pigment))
+  function rockAt(coords: typeof uv) {
+    const grain = texture(maps.grain, coords).r
+    const patches = texture(maps.patches, coords).r
+    const cracks = smoothstep(0.08, 0.26, patches).oneMinus()
+    const pigment = grain.add(patches.sub(0.5).mul(0.34)).sub(cracks.mul(0.23))
+    const mineral = mix(color(0x302e2b), color(0xbeaf99), smoothstep(0.2, 0.8, pigment))
+    return { grain, pigment, sample: mix(mineral, color(0x859399), lab.mul(0.88)) }
+  }
+  const { grain, pigment, sample } = rockAt(uv)
   const edge = smoothstep(0, stoneHeight, positionWorld.y)
   // Vary the absorption front with the pores in the stone. Keep the grain underneath.
   const wetRadius = uniform(0)
   const stoneFilm = uniform(0)
-  const boundedStain = uniform(0)
+  const recoilFilm = uniform(0)
   // Let the grain modulate the stain inside the maximum contact circle.
   const stain = pigment.mul(-0.12).add(1.02).clamp(0.9, 1)
-  const reach = wetRadius.mul(mix(pigment.oneMinus().add(0.5), stain, boundedStain))
+  const reach = wetRadius.mul(mix(pigment.oneMinus().add(0.5), stain, recoilFilm))
   const fromImpact = distance(positionWorld.xz, dropCenter.xz)
   // Carry the contact line at the cap's intersection with the plane,
   // including the early frames when the broader response is occluded.
@@ -172,8 +175,8 @@ export function createScene() {
   const contactWeight = uniform(0)
   const rim = smoothstep(0, 0.0006, fromImpact.sub(contactRadius).abs()).oneMinus().mul(contactWeight)
   const wet = smoothstep(0, mix(0.0015, 0.00024, stoneFilm), reach.sub(fromImpact)).max(rim)
-  const sample = mix(mineral, color(0x859399), lab.mul(0.88))
-  stone.colorNode = sample.mul(edge.mul(0.7).add(0.3)).mul(shade).mul(mix(1, 0.23, wet))
+  const wetReflectance = 0.23
+  stone.colorNode = sample.mul(edge.mul(0.7).add(0.3)).mul(shade).mul(mix(1, wetReflectance, wet))
 
   const puddle = new MeshBasicNodeMaterial()
   // A traveling crest with weaker trailing waves tilts the reflected view of the sky.
@@ -263,7 +266,8 @@ export function createScene() {
   const bridgeMaterial = new MeshBasicNodeMaterial()
   const bridgeRay = reflect(ray, normalWorld)
   const reflection = surroundings(positionWorld, bridgeRay)
-  const transmission = surroundings(positionWorld, refract(ray, normalWorld, 1 / ior))
+  const through = refract(ray, normalWorld, 1 / ior)
+  const transmission = surroundings(positionWorld, through)
   const bridgeFresnel = ray.dot(normalWorld).add(1).clamp().pow(5).mul(0.98).add(0.02)
   // A vertical strip light keeps the nearly cylindrical throat legible
   // when both reflected and transmitted rays sample the plain backdrop.
@@ -281,7 +285,17 @@ export function createScene() {
   // A shallow film transmits the damp mineral texture underneath it.
   const stoneLight = mix(sample.mul(0.28), transmission, 0.18)
   const sheetLight = mix(mix(slideLight, stoneLight, stoneFilm), reflection, bridgeFresnel)
-  filmMaterial.colorNode = mix(incomingLight, sheetLight, compression).add(glint(bridgeRay))
+  // Refract to the same mineral pattern as the ground, displaced by
+  // the local depth. The canopy map is display-referred, so restore
+  // some daylight contrast before mixing at the water surface.
+  const path = positionWorld.y.sub(targetHeight).max(0).div(through.y.negate().max(0.1))
+  const floorUV = positionWorld.xz.add(through.xz.mul(path)).mul(stoneFrequency).add(0.5)
+  const floor = rockAt(floorUV).sample.mul(wetReflectance)
+  const daylight = smoothstep(0, 0.25, bridgeRay.y).mul(lab.oneMinus())
+  const reflectedSkyLight = reflection.mul(daylight.mul(2.7).add(1))
+  const waterLight = mix(floor, reflectedSkyLight, bridgeFresnel)
+  const filmLight = mix(sheetLight, waterLight, recoilFilm)
+  filmMaterial.colorNode = mix(incomingLight, filmLight, compression).add(glint(bridgeRay))
   const layer = new Mesh(film.geometry, filmMaterial)
   scene.add(layer)
 
@@ -313,7 +327,7 @@ export function createScene() {
     const halfWidth = pendant && pendant.depth < vertical ? pendant.neck : horizontal
     beadRadius.value = halfWidth
     const limestone = surface === 'Limestone'
-    boundedStain.value = recoil ? 1 : 0
+    recoilFilm.value = recoil ? 1 : 0
     stoneFilm.value = limestone || recoil ? 1 : 0
     const uptake = limestone && time >= contact ? limestoneDeposit(release, age) : undefined
     slide.visible = surface === 'Glass'
@@ -340,8 +354,9 @@ export function createScene() {
       drop.scale.set(horizontal, vertical, horizontal)
       compression.value = deposit.compression
       if (response) {
-        // Restore the lens as the raised centre rounds out again.
-        compression.value *= 0.85 - 0.75 * smooth((deposit.height / deposit.width - 0.12) / 0.48)
+        // Once the sheet has formed, follow the local slopes throughout
+        // recoil. Only the departing coated drop returns to the flight lens.
+        compression.value = response.sheet
         drop.scale.set(deposit.width / 2, deposit.height / 2, deposit.width / 2)
       }
       dropCenter.value.copy(landing[surface])
