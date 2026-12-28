@@ -602,6 +602,32 @@ async function revisitContact(page: Page, capture: () => Promise<PNG>, impact: P
   await interval.selectOption({ label: '10 ms' })
 }
 
+test('the stone rim breaks symmetry, then the short waves subside', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Inspection view').selectOption('Surface-level')
+  const slider = page.getByRole('slider')
+  const capture = captureRegion(page, { x: 500, y: 348, width: 280, height: 90 })
+  const dry = await capture()
+  // Compare opposite sides of the waterline against the same dry ground.
+  function unevenColumns(frame: PNG) {
+    const outline = Array.from({ length: frame.width }, (_, x) => {
+      for (let y = 0; y < frame.height; y++) {
+        const i = (y * frame.width + x) * 4 + 1
+        if (Math.abs(frame.data[i] - dry.data[i]) > 20) return y
+      }
+      return frame.height
+    })
+    return outline.filter((y, x) => Math.abs(y - outline[frame.width - x - 1]) > 3).length
+  }
+  await slider.fill('159000')
+  const early = await capture()
+  expect(unevenColumns(early)).toBeGreaterThan(60)
+  await slider.fill('188000')
+  expect(unevenColumns(await capture())).toBeLessThan(30)
+  await slider.fill('159000')
+  expect(countChangedPixels(early, await capture())).toBeLessThan(10)
+})
+
 test('the default stone stays dry around first touch and the compressed drop rises again', async ({ page }) => {
   await page.goto('/')
   await page.getByLabel('Inspection view').selectOption('Surface-level')
@@ -616,12 +642,17 @@ test('the default stone stays dry around first touch and the compressed drop ris
   expect(outside(await sides())).toBeLessThan(10)
   await slider.fill('151000')
   expect(outside(await sides())).toBeLessThan(10)
+  // The recoil travels just above the rock. The old dome reached up
+  // into the incoming sphere's upper half, which should now stay clear.
   const crown = captureRegion(page, { x: 610, y: 307, width: 60, height: 50 })
+  const wave = captureRegion(page, { x: 610, y: 375, width: 60, height: 40 })
   await slider.fill('163000')
   expect(outside(await sides())).toBeGreaterThan(100)
   const flat = await crown()
-  await slider.fill('187000')
-  expect(countChangedPixels(flat, await crown())).toBeGreaterThan(1000)
+  const rim = await wave()
+  await slider.fill('190000')
+  expect(countChangedPixels(flat, await crown())).toBeLessThan(10)
+  expect(countChangedPixels(rim, await wave())).toBeGreaterThan(500)
   // Daylight reflected by shallow water on either side of the rising
   // centre. A bare dark stain here would still pass the crown check.
   const shoulders = await captureRegion(page, { x: 475, y: 418, width: 330, height: 12 })()
@@ -637,6 +668,7 @@ test('the default stone stays dry around first touch and the compressed drop ris
   }
   await slider.fill('163000')
   expect(countChangedPixels(flat, await crown())).toBeLessThan(10)
+  expect(countChangedPixels(rim, await wave())).toBeLessThan(10)
 })
 
 test('the original stone preview still darkens on the first contact frame', async ({ page }) => {
