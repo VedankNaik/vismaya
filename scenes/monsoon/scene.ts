@@ -10,6 +10,7 @@ import type { Release } from './formation'
 import { createSource } from './source'
 import { createFilm } from './film'
 import { stoneImpact, stoneProfile, type StoneSample } from './stone'
+import { smooth } from './spread'
 import { createBeads, glassBreakup } from './splash'
 import { basinImpact, createBasin, shoreline } from './basin'
 import { spreading, type Wetting } from './glass'
@@ -292,7 +293,8 @@ export function createScene() {
   const floorUV = positionWorld.xz.add(through.xz.mul(path)).mul(stoneFrequency).add(0.5)
   const floor = rockAt(floorUV).sample.mul(wetReflectance)
   const daylight = smoothstep(0, 0.25, bridgeRay.y).mul(lab.oneMinus())
-  const reflectedSkyLight = reflection.mul(daylight.mul(2.7).add(1))
+  const skyGain = uniform(1.35)
+  const reflectedSkyLight = reflection.mul(daylight.mul(skyGain).add(1))
   const waterLight = mix(floor, reflectedSkyLight, bridgeFresnel)
   const filmLight = mix(sheetLight, waterLight, recoilFilm)
   filmMaterial.colorNode = mix(incomingLight, filmLight, compression).add(glint(bridgeRay))
@@ -356,7 +358,8 @@ export function createScene() {
       if (response) {
         // Once the sheet has formed, follow the local slopes throughout
         // recoil. Only the departing coated drop returns to the flight lens.
-        compression.value = response.sheet
+        skyGain.value = stone === 'Repellent' ? 2.7 : 1.35
+        compression.value = stone === 'Repellent' ? response.sheet : smooth((response.progress - 0.065) / 0.22)
         drop.scale.set(deposit.width / 2, deposit.height / 2, deposit.width / 2)
       }
       dropCenter.value.copy(landing[surface])

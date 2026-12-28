@@ -15,28 +15,27 @@ export function stoneImpact(release: Release) {
   const { diameter, period } = release
   const { speed, horizontal, vertical } = release.sample(release.contact)
   const weber = density * speed ** 2 * diameter / tension
-  const maxWidth = diameter * Math.min(2.25, Math.max(1.65, 0.72 * weber ** 0.25))
+  const spreadScale = diameter * Math.min(2.25, Math.max(1.65, 0.72 * weber ** 0.25))
   const curvature = horizontal ** 2 / vertical
-  // initialSpread gives radius² ≈ maxWidth² t / (2 timeToMax).
+  // initialSpread gives radius² ≈ spreadScale² t / (2 timeToMax).
   // Match the descending ellipsoid's radius² ≈ 2 curvature U t.
-  const timeToMax = tick(maxWidth ** 2 / (4 * curvature * speed))
+  const timeToMax = tick(spreadScale ** 2 / (4 * curvature * speed))
   const recoilTime = 0.37 * period
   const lift = tick(timeToMax + recoilTime)
   // One illustrative bounce on the coating. Round the return to the
   // scene clock, then use the same interval for both roots of the arc.
   const restitution = Math.min(0.32, 1.5 * timeToMax / recoilTime)
   const flight = tick(2 * restitution * speed / gravity)
-  return { maxWidth, timeToMax, recoilTime, lift, flight, landing: tick(lift + flight), restitution }
+  return { spreadScale, timeToMax, recoilTime, lift, flight, landing: tick(lift + flight), restitution }
 }
 
-// A ridge travels across the shallow layer. Adding its mirror keeps
-// the slope zero on the axis as water converges and runs back out.
+// The coated drop keeps a free, retracting contact line.
 function ridge(r: number, centre: number, width: number) {
   return Math.exp(-(((r - centre) / width) ** 2)) + Math.exp(-(((r + centre) / width) ** 2))
 }
 
 export function stoneProfile(release: Release, age: number, coated: boolean) {
-  const { maxWidth, timeToMax, recoilTime, lift, flight, landing, restitution } = stoneImpact(release)
+  const { spreadScale, timeToMax, recoilTime, lift, flight, landing, restitution } = stoneImpact(release)
   // On the coating, retrace the contact radius while the ridge travels
   // inward. Match the pole's speed scaled by restitution at lift-off.
   let shapeTime = age
@@ -50,15 +49,28 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
   let phase = age < timeToMax ? 'Spreading' : 'Recoiling'
   if (age >= lift) phase = coated ? 'Return' : 'Settling'
   if (airborne) phase = age < lift + flight / 2 ? 'Rising' : 'Falling'
-  const spread = initialSpread(shapeTime, timeToMax, maxWidth)
+  const spread = initialSpread(shapeTime, timeToMax, spreadScale)
   const waveTime = (age - timeToMax) / recoilTime
   const elapsed = Math.max(0, waveTime)
   const inward = smooth(elapsed)
-  // The rough surface arrests the contact line. Most of the return
-  // motion is liquid flowing inside that outline, not a moving base.
-  const footprint = spread.diameter * (coated ? 1 : 1 - 0.09 * inward)
   const sheet = smooth((spread.progress - 0.12) / 0.44)
-  const centre = coated ? 0.8 - 0.35 * inward : 0.8 * (1 - elapsed ** 1.3)
+  if (!coated) {
+    // Retain the geometric first touch. Extra radial runout begins
+    // only once the incoming body is feeding the sheet.
+    const runout = 0.14 * smooth((spreadScale / release.diameter - 1.65) / 0.6)
+    const diameter = spread.diameter * (1 + runout * smooth((spread.progress - 0.13) / 0.55))
+    const footprint = diameter * (1 - 0.045 * inward)
+    const pinning = 0.8 * sheet
+    const wetRadius = diameter / 2 * (1 - 0.1 * pinning)
+    const skirt = smooth((spread.progress - 0.08) / 0.22)
+    function profile(r: number, cap: number) {
+      const taper = 1 - Math.exp(-3.4 * (1 - r * r))
+      return (1 - sheet) * cap ** (1 + skirt) + sheet * taper
+    }
+    return { footprint, profile, shapeTime, airborne, gap, phase, sheet, pinning, wetRadius,
+      progress: spread.progress, pinnedRadius: spreadScale * (1 + runout) / 2, waveAge: Math.max(0, age - 0.48 * timeToMax) }
+  }
+  const centre = 0.8 - 0.35 * inward
   const width = 0.17 + 0.2 * inward
   const strength = 1 - smooth((elapsed - 1) / 0.9)
   // Smaller waves trail the advancing rim and the returning crest.
@@ -71,8 +83,6 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
     const film = taper * (0.48 + strength * ridge(r, centre, width) + ripples * wake)
     return (1 - sheet) * cap + sheet * film
   }
-  // Keep a stain just inside the widest reach after the water recedes.
-  const pinning = coated ? 0 : 0.6 * sheet
-  const wetRadius = coated ? 0 : spread.diameter / 2 * (1 - 0.1 * pinning)
-  return { footprint, profile, shapeTime, airborne, gap, phase, sheet, pinning, wetRadius, pinnedRadius: maxWidth / 2 }
+  return { footprint: spread.diameter, profile, shapeTime, airborne, gap, phase, sheet, progress: spread.progress,
+    pinning: 0, wetRadius: 0, pinnedRadius: 0, waveAge: 0 }
 }

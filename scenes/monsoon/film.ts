@@ -4,6 +4,7 @@ import { glassProfile, type Wetting } from './glass'
 import { limestoneImpact, limestoneProfile, pinnedEdge } from './limestone'
 import { smooth } from './spread'
 import type { stoneProfile } from './stone'
+import { createFilmWaves } from './film-waves'
 
 type FilmSurface = Wetting | 'Limestone' | ReturnType<typeof stoneProfile>
 
@@ -22,6 +23,7 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
   const radius = new Float64Array(rings + 1)
   const elevation = new Float64Array(rings + 1)
   const outlines = new WeakMap<Release, Map<number, Float64Array>>()
+  const waves = new WeakMap<Release, ReturnType<typeof createFilmWaves>>()
 
   function outline(release: Release, radius: number) {
     let samples = outlines.get(release)
@@ -41,7 +43,13 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
     if (typeof sample !== 'string') {
       const edge = sample.pinning ? outline(release, sample.pinnedRadius) : undefined
       const edgeWeight = (r: number) => sample.pinning * r ** 2
-      return { ...sample, edge, preservePole: true, edgeWeight }
+      let solve = waves.get(release)
+      if (edge && !solve) {
+        solve = createFilmWaves(release, sample.pinnedRadius, edge)
+        waves.set(release, solve)
+      }
+      const wave = edge && solve?.(sample.waveAge, sample.sheet ** 2)
+      return { ...sample, edge, preservePole: true, edgeWeight, wave }
     }
     if (sample !== 'Limestone') return { ...glassProfile(release, age, sample), edge: undefined, preservePole: false }
     const edge = outline(release, limestoneImpact(release).maxWidth / 2)
@@ -102,6 +110,7 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
         volume += Math.PI / 3 * (a * a + a * b + b * b) * (elevation[i - 1] - elevation[i])
       }
     }
+    const wave = 'wave' in shape && shape.wave
     let scale = retained / volume
     if (preservePole) scale *= sector / Math.sin(sector)
     for (let i = 0; i <= rings; i++) {
@@ -111,21 +120,29 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
       for (let j = 0; j <= sides; j++) {
         const angle = 2 * Math.PI * j / sides
         const r = radius[i] * (edge ? 1 + distortion * (edge[j % sides] - 1) : 1)
-        points.setXYZ(i * (sides + 1) + j, -r * Math.cos(angle),
-          elevation[i] * scale, r * Math.sin(angle))
+        const x = -Math.cos(angle), z = Math.sin(angle)
+        const depth = wave ? wave(radial * x, radial * z) : 1
+        points.setXYZ(i * (sides + 1) + j, r * x, elevation[i] * scale * depth, r * z)
       }
     }
     let measured = { footprint, volume: volume * scale * Math.sin(sector) / sector }
+    height *= scale
     if (edge && retained > 0) {
       const correction = retained / measureFilm().volume
-      for (let i = 0; i < points.count; i++) points.setY(i, points.getY(i) * correction)
-      scale *= correction
+      height = 0
+      for (let i = 0; i < points.count; i++) {
+        points.setY(i, points.getY(i) * correction)
+        if (points.getY(i) > height) {
+          height = points.getY(i)
+          crest = Math.hypot(points.getX(i), points.getZ(i))
+        }
+      }
       measured = measureFilm()
     }
     points.needsUpdate = true
     geometry.computeVertexNormals()
     geometry.computeBoundingSphere()
-    return { width, height: height * scale, crest, compression: flattened, ...measured }
+    return { width, height, crest, compression: flattened, ...measured }
   }
   return { geometry, sample }
 }
