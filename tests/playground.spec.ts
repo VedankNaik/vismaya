@@ -636,6 +636,8 @@ test('the default stone stays dry around first touch and the compressed drop ris
   // Compare against the incoming shadow immediately before contact.
   await slider.fill('149950')
   const dry = await sides()
+  const waterline = captureRegion(page, { x: 475, y: 403, width: 330, height: 12 })
+  const dryShoulders = await waterline()
   const outside = (frame: PNG) => countChangedPixels(dry, frame, { right: 145 }) +
     countChangedPixels(dry, frame, { left: 375 })
   await buttons(page)('Jump to contact').click()
@@ -655,16 +657,21 @@ test('the default stone stays dry around first touch and the compressed drop ris
   expect(countChangedPixels(rim, await wave())).toBeGreaterThan(500)
   // Daylight reflected by shallow water on either side of the rising
   // centre. A bare dark stain here would still pass the crown check.
-  const shoulders = await captureRegion(page, { x: 475, y: 418, width: 330, height: 12 })()
+  // The moving rim now lifts this reflection above the wet mark.
+  const shoulders = await waterline()
   for (const start of [0, 285]) {
-    let sky = 0
-    for (let y = 0; y < shoulders.height; y++) {
-      for (let x = start; x < start + 45; x++) {
-        const i = (y * shoulders.width + x) * 4
-        if (shoulders.data[i + 2] - shoulders.data[i] > 8) sky++
+    function sky(frame: PNG) {
+      let pixels = 0
+      for (let y = 0; y < frame.height; y++) {
+        for (let x = start; x < start + 45; x++) {
+          const i = (y * frame.width + x) * 4
+          if (frame.data[i + 2] - frame.data[i] > 8) pixels++
+        }
       }
+      return pixels
     }
-    expect(sky).toBeGreaterThan(100)
+    expect(sky(dryShoulders)).toBeLessThan(10)
+    expect(sky(shoulders)).toBeGreaterThan(100)
   }
   await slider.fill('163000')
   expect(countChangedPixels(flat, await crown())).toBeLessThan(10)

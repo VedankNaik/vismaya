@@ -22,6 +22,8 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
   const points = geometry.getAttribute('position')
   const radius = new Float64Array(rings + 1)
   const elevation = new Float64Array(rings + 1)
+  const surge = new Float64Array(sides)
+  const pileup = new Float64Array(sides)
   const outlines = new WeakMap<Release, Map<number, Float64Array>>()
   const waves = new WeakMap<Release, ReturnType<typeof createFilmWaves>>()
 
@@ -41,14 +43,27 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
 
   function surfaceProfile(release: Release, age: number, sample: FilmSurface) {
     if (typeof sample !== 'string') {
-      const edge = sample.pinning ? outline(release, sample.pinnedRadius) : undefined
-      const edgeWeight = (r: number) => sample.pinning * r ** 2
+      const grain = sample.pinning ? outline(release, sample.pinnedRadius) : undefined
+      const local = sample.rim
+      const edge = local && grain?.map((value, i) => {
+        const rim = local(value)
+        surge[i] = rim.surge
+        return rim.radius
+      })
+      // Let the displaced water also feed neighbouring sectors.
+      if (edge) {
+        for (let i = 0; i < sides; i++) {
+          pileup[i] = 0
+          for (let j = -3; j <= 3; j++) pileup[i] += surge[(i + j + sides) % sides] * (4 - Math.abs(j)) / 16
+        }
+      }
+      const edgeWeight = (r: number) => r ** 2
       let solve = waves.get(release)
-      if (edge && !solve) {
-        solve = createFilmWaves(release, sample.pinnedRadius, edge)
+      if (grain && !solve) {
+        solve = createFilmWaves(release, sample.pinnedRadius, grain)
         waves.set(release, solve)
       }
-      const wave = edge && solve?.(sample.waveAge, sample.sheet ** 2)
+      const wave = edge && solve?.(sample.waveAge, sample.sheet ** 2 * (sample.waveWeight ?? 1))
       return { ...sample, edge, preservePole: true, edgeWeight, wave }
     }
     if (sample !== 'Limestone') return { ...glassProfile(release, age, sample), edge: undefined, preservePole: false }
@@ -117,11 +132,12 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
       // Let the centre round off as surface tension draws the rim inward.
       const radial = Math.sin(Math.PI / 2 * i / rings)
       const distortion = shape.edge ? shape.edgeWeight(radial, flattened) : 0
+      const lip = 'lip' in shape && shape.lip ? shape.lip(radial) : 0
       for (let j = 0; j <= sides; j++) {
         const angle = 2 * Math.PI * j / sides
         const r = radius[i] * (edge ? 1 + distortion * (edge[j % sides] - 1) : 1)
         const x = -Math.cos(angle), z = Math.sin(angle)
-        const depth = wave ? wave(radial * x, radial * z) : 1
+        const depth = wave ? wave(radial * x, radial * z) + lip * pileup[j % sides] : 1
         points.setXYZ(i * (sides + 1) + j, r * x, elevation[i] * scale * depth, r * z)
       }
     }
@@ -142,7 +158,13 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
     points.needsUpdate = true
     geometry.computeVertexNormals()
     geometry.computeBoundingSphere()
-    return { width, height, crest, compression: flattened, ...measured }
+    // The last ring touches the stone. Read four fixed world directions
+    // from that ring so orbiting cannot change the measurements.
+    const radii = typeof surface === 'string' ? undefined : [0, 1, 2, 3].map(quadrant => {
+      const i = rings * (sides + 1) + quadrant * sides / 4
+      return Math.hypot(points.getX(i), points.getZ(i))
+    })
+    return { width, height, crest, radii, compression: flattened, ...measured }
   }
   return { geometry, sample }
 }

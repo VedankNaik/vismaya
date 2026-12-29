@@ -58,6 +58,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   const depth = document.querySelector<HTMLSelectElement>('#depth')!
   const refill = document.querySelector<HTMLInputElement>('#refill-enabled')!
   const stoneMeasurements = document.querySelector<HTMLElement>('[aria-label="Stone measurements"]')!
+  const contactRadii = document.querySelector<HTMLElement>('[aria-label="Contact radii"]')!
   const rate = document.querySelector<HTMLInputElement>('#rate')!
   const formationMeasurements = document.querySelector<HTMLElement>('[aria-label="Formation measurements"]')!
   let release: Release = prototypeRelease
@@ -119,6 +120,13 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     document.querySelector<HTMLElement>('#rock')!.hidden = surface !== 'Stone' && !limestone
     const modeled = limestone || (surface === 'Stone' && stone !== 'Stone')
     stoneMeasurements.hidden = button('stone-peak').hidden = !modeled
+    contactRadii.hidden = stone !== 'Natural' || !modeled
+    if (!contactRadii.hidden) {
+      const radii = deposit && 'radii' in deposit ? deposit.radii : undefined
+      contactRadii.querySelectorAll('dd').forEach((dd, i) => {
+        dd.textContent = millimetres(radii?.[i] ?? 0)
+      })
+    }
     document.querySelector('#stone-validity')!.textContent = stone === 'Natural' ? 'Experimental · Attached recoil · No uptake or splash'
       : stone === 'Repellent' ? 'Experimental · One bounce to the next contact · No residue'
       : !limestone ? 'Choose Savonnières for uptake with the current release.'
