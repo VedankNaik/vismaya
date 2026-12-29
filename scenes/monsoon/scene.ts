@@ -292,12 +292,13 @@ export function createScene() {
   const thickness = positionWorld.y.sub(targetHeight).max(0)
   const path = thickness.div(through.y.negate().max(0.1))
   const floorUV = positionWorld.xz.add(through.xz.mul(path)).mul(stoneFrequency).add(0.5)
-  // Keep the mineral contrast in short paths. Fade the mirror and
-  // glint together where the sheet tapers into the grain.
-  const shallow = smoothstep(0, 0.005, path).oneMinus().mul(natural)
+  // Keep the mineral contrast in short paths. At grazing angles the
+  // sky dominates. Fade both mirror and glint at the thin outer edge.
+  const clearView = smoothstep(0, 0.4, ray.y.abs()).mul(natural)
+  const shallow = smoothstep(0, 0.005, path).oneMinus().mul(clearView)
   const floor = rockAt(floorUV).sample.mul(mix(wetReflectance, 0.56, shallow))
   const daylight = smoothstep(0, 0.25, bridgeRay.y).mul(lab.oneMinus())
-  const skyGain = mix(2.7, 0.8, natural)
+  const skyGain = mix(2.7, 0.8, clearView)
   const reflectedSkyLight = reflection.mul(daylight.mul(skyGain).add(1))
   const sheenWeight = mix(1, smoothstep(0, beadRadius.mul(0.15), thickness), natural)
   const waterLight = mix(floor, reflectedSkyLight, bridgeFresnel.mul(sheenWeight))
