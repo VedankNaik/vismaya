@@ -10,7 +10,6 @@ import type { Release } from './formation'
 import { createSource } from './source'
 import { createFilm } from './film'
 import { stoneImpact, stoneProfile, type StoneSample } from './stone'
-import { smooth } from './spread'
 import { createBeads, glassBreakup } from './splash'
 import { basinImpact, createBasin, shoreline } from './basin'
 import { spreading, type Wetting } from './glass'
@@ -282,6 +281,7 @@ export function createScene() {
   // for both the reflected environment and the same light as in flight.
   const slideLight = mix(transmission, color(0x88a5a8), 0.35)
   const compression = uniform(0)
+  const natural = uniform(0)
   const incomingLight = lens(positionWorld.sub(dropCenter).div(axes).normalize())
   // A shallow film transmits the damp mineral texture underneath it.
   const stoneLight = mix(sample.mul(0.28), transmission, 0.18)
@@ -289,15 +289,24 @@ export function createScene() {
   // Refract to the same mineral pattern as the ground, displaced by
   // the local depth. The canopy map is display-referred, so restore
   // some daylight contrast before mixing at the water surface.
-  const path = positionWorld.y.sub(targetHeight).max(0).div(through.y.negate().max(0.1))
+  const thickness = positionWorld.y.sub(targetHeight).max(0)
+  const path = thickness.div(through.y.negate().max(0.1))
   const floorUV = positionWorld.xz.add(through.xz.mul(path)).mul(stoneFrequency).add(0.5)
-  const floor = rockAt(floorUV).sample.mul(wetReflectance)
+  // Keep the mineral contrast in short paths. Fade the mirror and
+  // glint together where the sheet tapers into the grain.
+  const shallow = smoothstep(0, 0.005, path).oneMinus().mul(natural)
+  const floor = rockAt(floorUV).sample.mul(mix(wetReflectance, 0.56, shallow))
   const daylight = smoothstep(0, 0.25, bridgeRay.y).mul(lab.oneMinus())
-  const skyGain = uniform(1.35)
+  const skyGain = mix(2.7, 0.8, natural)
   const reflectedSkyLight = reflection.mul(daylight.mul(skyGain).add(1))
-  const waterLight = mix(floor, reflectedSkyLight, bridgeFresnel)
+  const sheenWeight = mix(1, smoothstep(0, beadRadius.mul(0.15), thickness), natural)
+  const waterLight = mix(floor, reflectedSkyLight, bridgeFresnel.mul(sheenWeight))
   const filmLight = mix(sheetLight, waterLight, recoilFilm)
-  filmMaterial.colorNode = mix(incomingLight, filmLight, compression).add(glint(bridgeRay))
+  // The skirt sees the stone first. Keep the curved body above it
+  // transmitting the canopy until it too becomes a shallow sheet.
+  const thin = smoothstep(0.5, 1.25, thickness.div(axes.y)).oneMinus()
+  const sheetWeight = mix(compression, smoothstep(0, 1, compression.mul(thin.add(1))), natural)
+  filmMaterial.colorNode = mix(incomingLight, filmLight, sheetWeight).add(glint(bridgeRay).mul(sheenWeight))
   const layer = new Mesh(film.geometry, filmMaterial)
   scene.add(layer)
 
@@ -355,11 +364,12 @@ export function createScene() {
       drop.visible = false
       drop.scale.set(horizontal, vertical, horizontal)
       compression.value = deposit.compression
+      natural.value = response && stone === 'Natural' ? 1 : 0
       if (response) {
-        // Once the sheet has formed, follow the local slopes throughout
-        // recoil. Only the departing coated drop returns to the flight lens.
-        skyGain.value = stone === 'Repellent' ? 2.7 : 1.35
-        compression.value = stone === 'Repellent' ? response.sheet : smooth((response.progress - 0.065) / 0.22)
+        // Follow the collapsing pole on stone. The coated drop keeps
+        // its original transition back to the flight lens at lift-off.
+        const collapse = (1 - deposit.height / (2 * vertical)) / 0.74
+        compression.value = stone === 'Repellent' ? response.sheet : response.sheet + (1 - response.sheet) * collapse
         drop.scale.set(deposit.width / 2, deposit.height / 2, deposit.width / 2)
       }
       dropCenter.value.copy(landing[surface])
