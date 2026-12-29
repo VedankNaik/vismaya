@@ -26,16 +26,16 @@ export function stoneImpact(release: Release) {
   // scene clock, then use the same interval for both roots of the arc.
   const restitution = Math.min(0.32, 1.5 * timeToMax / recoilTime)
   const flight = tick(2 * restitution * speed / gravity)
-  return { spreadScale, timeToMax, recoilTime, lift, flight, landing: tick(lift + flight), restitution }
+  return { spreadScale, timeToMax, recoilTime, lift, flight, landing: tick(lift + flight), restitution, equatorTime: vertical / speed }
 }
 
-// The coated drop keeps a free, retracting contact line.
+// Mirror the ridge through the axis for a level tangent at the centre.
 function ridge(r: number, centre: number, width: number) {
   return Math.exp(-(((r - centre) / width) ** 2)) + Math.exp(-(((r + centre) / width) ** 2))
 }
 
 export function stoneProfile(release: Release, age: number, coated: boolean) {
-  const { spreadScale, timeToMax, recoilTime, lift, flight, landing, restitution } = stoneImpact(release)
+  const { spreadScale, timeToMax, recoilTime, lift, flight, landing, restitution, equatorTime } = stoneImpact(release)
   // On the coating, retrace the contact radius while the ridge travels
   // inward. Match the pole's speed scaled by restitution at lift-off.
   let shapeTime = age
@@ -62,12 +62,22 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
     const footprint = diameter * (1 - 0.045 * inward)
     const pinning = 0.8 * sheet
     const wetRadius = diameter / 2 * (1 - 0.1 * pinning)
-    const skirt = smooth((spread.progress - 0.08) / 0.22)
+    // Time the skirt by the descent of the incoming equator. Smaller
+    // drops reach it later as a fraction of the time to maximum spread.
+    const fall = age / equatorTime
+    const skirt = smooth((fall - 0.5) / 0.9)
+    const feeding = smooth((fall - 0.9) / 1.4)
+    const waves = smooth((spread.progress - 0.4) / 0.28)
     function profile(r: number, cap: number) {
+      // Leave the incoming body above a thin layer feeding a rounded
+      // leading rim. Its water joins the waves as spreading slows down.
       const taper = 1 - Math.exp(-3.4 * (1 - r * r))
-      return (1 - sheet) * cap ** (1 + skirt) + sheet * taper
+      if (waves === 1) return taper
+      const body = (1 - r ** (4 - 2 * feeding)) ** 3
+      const layer = (0.15 + 0.15 * feeding * ridge(r, 0.86, 0.09)) * (1 - Math.exp(-5 * (1 - r * r)))
+      return (1 - skirt) * cap + skirt * ((1 - waves) * (body + layer) + waves * taper)
     }
-    return { footprint, profile, shapeTime, airborne, gap, phase, sheet, pinning, wetRadius,
+    return { footprint, profile, shapeTime, airborne, gap, phase, sheet: waves, pinning, wetRadius,
       progress: spread.progress, pinnedRadius: spreadScale * (1 + runout) / 2, waveAge: Math.max(0, age - 0.48 * timeToMax) }
   }
   const centre = 0.8 - 0.35 * inward

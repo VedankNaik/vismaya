@@ -125,3 +125,49 @@ for (const surface of ['Stone', 'Puddle']) {
     expect(changedOutsideDrop(await capture())).toBeGreaterThan(40)
   })
 }
+
+test('the leading sheet stays low beneath the descending 8 mm body on uncoated stone', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Inspection view').selectOption('Surface-level')
+  // Side elevation at 1280 × 720. Compare the centre with strips 5–7 mm
+  // from the axis, beyond the original sphere but inside the advancing rim.
+  const capture = async () => PNG.sync.read(await page.screenshot({
+    clip: { x: 460, y: 300, width: 360, height: 130 },
+  }))
+  const dry = await capture()
+  const slider = page.getByRole('slider')
+  await slider.fill('156055') // 44% of the default 13.761 ms to peak spread
+  const spread = await capture()
+  function coverage(from: number, to: number) {
+    let covered = 0
+    for (let i = 0; i < dry.width * dry.height; i++) {
+      const offset = Math.abs(i % dry.width - dry.width / 2)
+      if (offset < from || offset >= to) continue
+      if (Math.abs(spread.data[i * 4 + 1] - dry.data[i * 4 + 1]) > 12) covered++
+    }
+    return covered / (2 * (to - from))
+  }
+  const outer = coverage(120, 170)
+  expect(outer).toBeGreaterThan(5)
+  expect(coverage(0, 50)).toBeGreaterThan(2 * outer)
+})
+
+test('the body keeps descending as the small stone footprint widens', async ({ page }) => {
+  await page.goto('/')
+  await page.getByText('Inspector', { exact: true }).click()
+  await page.getByLabel('Diameter (mm)').fill('2')
+  await page.getByRole('button', { name: 'Apply release' }).click()
+  // Sample either side of the equator reaching the stone, up to 44%.
+  let lastHeight = 2
+  let lastWidth = 0
+  for (const offset of [543, 597, 651, 760, 1194]) {
+    await page.getByRole('slider').fill(String(150000 + offset))
+    const height = parseFloat(await page.locator('#cap-height').innerText())
+    const width = parseFloat(await page.locator('#contact-width').innerText())
+    expect(height).toBeLessThan(lastHeight)
+    expect(width).toBeGreaterThan(lastWidth)
+    await expect(page.locator('#on-stone')).toHaveText('4.189 µL')
+    lastHeight = height
+    lastWidth = width
+  }
+})

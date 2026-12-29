@@ -42,6 +42,35 @@ Use seed 1, daylight and Reset. The 8 mm sphere starts from rest 110.3625 mm abo
 
 **Visual check.** Muted Surface-level and Macro replays at 1× and 1/16× gave matching upper heights at +16, +32 and +48 ms (1.810, 2.057 and 2.117 mm). The early rim breaks into uneven peaks around +9 ms. The centre lifts briefly around +38 ms while the rest of the sheet stays low. The shader uses local normals, a single refraction onto flat stone and a daylight contrast adjustment. At 1× a display can skip the entire outward phase. Creator approval remains open.
 
+## Leading sheet review (#39)
+
+On uncoated stone the [earlier profile at e25a3cc](https://github.com/VedankNaik/vismaya/issues/39) raised almost the full perimeter together. The new profile keeps the incoming cap through half the time it would take its equator to reach the stone at constant impact speed (b/U). Over the next 0.9 b/U it blends into a narrowing central body feeding a tapered layer. A rounded ridge grows near 86% of the moving radius. From 0.40T to 0.68T the body flattens into the existing wave field. The first contact, nominal spread, grain outline, late waves and coated bounce retain their earlier models.
+
+**Measurements and limits.** Reset, open Inspector, change only Diameter and apply. Use daylight, seed 1, uncoated stone, 110.3625 mm from rest, no drag or stretch. Contact is at 150 ms for all three releases. Seek to the offsets below, rounded to the nearest microsecond. The four rows per size are touch, 22%, 44% and Peak spread.
+
+| Drop (mm) | Offset (ms) | Contact diameter (mm) | Upper height (mm) | On stone (µL) |
+| --- | --- | --- | --- | --- |
+| 2 | 0 | 0.000 | 2.000 | 4.189 |
+| 2 | 0.597 | 2.516 | 1.329 | 4.189 |
+| 2 | 1.194 | 3.481 | 1.033 | 4.189 |
+| 2 | 2.714 | 4.343 | 0.515 | 4.189 |
+| 4.7 | 0 | 0.000 | 4.700 | 54.362 |
+| 4.7 | 1.779 | 6.682 | 2.914 | 54.362 |
+| 4.7 | 3.557 | 9.488 | 2.098 | 54.362 |
+| 4.7 | 8.085 | 12.053 | 1.045 | 54.362 |
+| 8 | 0 | 0.000 | 8.000 | 268.083 |
+| 8 | 3.027 | 11.372 | 4.960 | 268.083 |
+| 8 | 6.055 | 16.150 | 3.570 | 268.083 |
+| 8 | 13.761 | 20.516 | 1.814 | 268.083 |
+
+The inspector agrees with πD³/6 within 0.001 µL at every checkpoint, below 0.024% even at 2 mm. The mesh correction enforces total volume. The division of water between body, layer and ridge is prescribed visually. No matched measurements or physical uncertainties are available. Stone remains **Experimental**.
+
+**Functional.** Playwright checks the side silhouette against the dry view at 44%, the descent of the 2 mm body as its footprint widens, first contact, recoil and the separate coated flight. All three sizes replayed to +100 ms with matching diameter, height and volume at both speeds and angles.
+
+**Visual.** Compared local daylight stills and sampled muted Chrome WebGPU replays in Surface-level and Macro at 1× and 1/16×. At 22% the outer slope starts to flare. At 44% a low lip is visible beyond the central slope, clearest on the larger drops. In Macro a bright curved line follows the join. The peak has uneven crests. The centre still looks dark and the glossy rim stands out against the grain. Normal speed can skip the spread entirely, especially for 2 mm. Creator approval remains open on [#21](https://github.com/VedankNaik/vismaya/issues/21).
+
+**Performance.** On Intel Iris Xe, 1280 × 720, Full, Surface-level, 8 mm, daylight, start at contact at 1/100× and time the first 1.5 seconds without capture. Two runs on Chrome 159 WebGPU averaged 16.7 and 16.7 ms (90 intervals each). Chromium 160 WebGL 2 averaged 221.4 and 189.6 ms (7 and 8 intervals), missing the 33.3 ms target. These short samples include browser scheduling. The film uses the same mesh and render passes.
+
 ## Frame intervals with dispersing waves
 
 Using the same 720p protocol below on Intel Iris Xe, Chrome 159 WebGPU averaged 16.7 ms for Original preview, uncoated stone and coating (180, 180 and 181 intervals). Chromium 160 WebGL 2 averaged 147.7, 164.9 and 158.3 ms (22, 19 and 20 intervals). The fallback remains below 30 fps. The uncoated case retains the initial spectrum and working arrays per active release. Each sample evaluates 1,024 modes, performs two 32 × 32 matrix passes and interpolates the field on the existing mesh. No extra render pass or quality change.
