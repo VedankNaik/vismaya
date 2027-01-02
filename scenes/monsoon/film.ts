@@ -11,6 +11,13 @@ type FilmSurface = Wetting | 'Limestone' | ReturnType<typeof stoneProfile>
 const rings = 64
 const sides = 96
 const sector = 2 * Math.PI / sides
+// Experimental equivalent depth of water caught in surface roughness.
+const traceDepth = 10e-6
+
+function polygonArea(radii: Float64Array) {
+  return radii.reduce((sum, r, i) => sum + r * radii[(i + 1) % sides], 0) * Math.sin(sector) / 2
+}
+
 // A faceted sphere loses volume both between sectors and between rings.
 // Restore it laterally at handoff so volume correction cannot lift the pole.
 const radialCorrection = Math.sqrt(sector / Math.sin(sector) * 2 / (1 + Math.cos(Math.PI / rings))) - 1
@@ -24,6 +31,7 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
   const elevation = new Float64Array(rings + 1)
   const surge = new Float64Array(sides)
   const pileup = new Float64Array(sides)
+  const peak = new Float64Array(sides)
   const outlines = new WeakMap<Release, Map<number, Float64Array>>()
   const waves = new WeakMap<Release, ReturnType<typeof createFilmWaves>>()
 
@@ -48,6 +56,7 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
       const edge = local && grain?.map((value, i) => {
         const rim = local(value)
         surge[i] = rim.surge
+        peak[i] = rim.peak
         return rim.radius
       })
       // Let the displaced water also feed neighbouring sectors.
@@ -64,7 +73,11 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
         waves.set(release, solve)
       }
       const wave = edge && solve?.(sample.waveAge, sample.sheet ** 2 * (sample.waveWeight ?? 1))
-      return { ...sample, edge, preservePole: true, edgeWeight, wave }
+      // Account only for ground exposed after peak spread. Both polygons
+      // use the nominal peak radius as their unit, independent of playback.
+      const trace = edge && sample.progress === 1
+        ? traceDepth * sample.pinnedRadius ** 2 * Math.max(0, polygonArea(peak) - polygonArea(edge)) : 0
+      return { ...sample, edge, preservePole: true, edgeWeight, wave, trace }
     }
     if (sample !== 'Limestone') return { ...glassProfile(release, age, sample), edge: undefined, preservePole: false }
     const edge = outline(release, limestoneImpact(release).maxWidth / 2)
@@ -91,6 +104,8 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
   function sample(release: Release, age: number, surface: FilmSurface, retained: number) {
     const { horizontal, vertical, speed } = release.sample(release.contact)
     const shape = surfaceProfile(release, age, surface)
+    const trace = 'trace' in shape ? shape.trace : 0
+    retained -= trace
     const { footprint, profile, edge, preservePole } = shape
     const cut = Math.min(1, speed * age / vertical)
     const arc = Math.acos(cut - 1)
@@ -164,7 +179,8 @@ export function createFilm(grainAt: (x: number, z: number) => number) {
       const i = rings * (sides + 1) + quadrant * sides / 4
       return Math.hypot(points.getX(i), points.getZ(i))
     })
-    return { width, height, crest, radii, compression: flattened, ...measured }
+    return { width, height, crest, radii, compression: flattened, ...measured, trace,
+      traceEdge: trace > 0 ? peak : undefined }
   }
   return { geometry, sample }
 }

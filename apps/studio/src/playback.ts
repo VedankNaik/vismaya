@@ -59,6 +59,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
   const refill = document.querySelector<HTMLInputElement>('#refill-enabled')!
   const stoneMeasurements = document.querySelector<HTMLElement>('[aria-label="Stone measurements"]')!
   const contactRadii = document.querySelector<HTMLElement>('[aria-label="Contact radii"]')!
+  const surfaceWater = document.querySelector<HTMLElement>('[aria-label="Surface water"]')!
   const rate = document.querySelector<HTMLInputElement>('#rate')!
   const formationMeasurements = document.querySelector<HTMLElement>('[aria-label="Formation measurements"]')!
   let release: Release = prototypeRelease
@@ -120,14 +121,17 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
     document.querySelector<HTMLElement>('#rock')!.hidden = surface !== 'Stone' && !limestone
     const modeled = limestone || (surface === 'Stone' && stone !== 'Stone')
     stoneMeasurements.hidden = button('stone-peak').hidden = !modeled
-    contactRadii.hidden = stone !== 'Natural' || !modeled
+    const trace = deposit && 'trace' in deposit ? deposit.trace : 0
+    surfaceWater.hidden = contactRadii.hidden = stone !== 'Natural' || !modeled
     if (!contactRadii.hidden) {
+      document.querySelector('#mobile')!.textContent = preciseVolume(deposit?.volume)
+      document.querySelector('#trace')!.textContent = preciseVolume(trace)
       const radii = deposit && 'radii' in deposit ? deposit.radii : undefined
       contactRadii.querySelectorAll('dd').forEach((dd, i) => {
         dd.textContent = millimetres(radii?.[i] ?? 0)
       })
     }
-    document.querySelector('#stone-validity')!.textContent = stone === 'Natural' ? 'Experimental · Attached recoil · No uptake or splash'
+    document.querySelector('#stone-validity')!.textContent = stone === 'Natural' ? 'Experimental · 10 µm surface trace · No uptake or splash'
       : stone === 'Repellent' ? 'Experimental · One bounce to the next contact · No residue'
       : !limestone ? 'Choose Savonnières for uptake with the current release.'
       : limestoneImpact(release).reference ? 'Lee, 2 mm at 1 m/s · Calibrated peak and pinning · Approximated early spread, height, recoil and uptake'
@@ -136,7 +140,7 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
       document.querySelector('#stone-phase')!.textContent = uptake?.phase ?? drop.response?.phase ?? '—'
       document.querySelector('#contact-width')!.textContent = millimetres(deposit?.volume ? deposit.footprint : 0)
       document.querySelector('#cap-height')!.textContent = millimetres(deposit?.height)
-      document.querySelector('#on-stone')!.textContent = preciseVolume(deposit?.volume)
+      document.querySelector('#on-stone')!.textContent = preciseVolume((deposit?.volume ?? 0) + trace)
       document.querySelector('#absorbed')!.textContent = preciseVolume(uptake?.absorbed)
       document.querySelector('#ejected')!.textContent = preciseVolume(uptake?.ejected)
     }

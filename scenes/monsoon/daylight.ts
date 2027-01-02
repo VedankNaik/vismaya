@@ -77,6 +77,31 @@ export function stoneTextures(impactX: number) {
   return { grain, patches, grainAt }
 }
 
+// Project the maximum contact polygon back onto the rock. Canvas Y runs
+// against world Z. Leave room around the nominal radius for the grain.
+export function wetTrace() {
+  const ctx = createCanvasContext(512)
+  const mask = new CanvasTexture(ctx.canvas)
+  let previous: number | undefined
+  function scale(radius: number, edge: Float64Array) {
+    if (radius !== previous) {
+      ctx.clearRect(0, 0, 512, 512)
+      ctx.beginPath()
+      edge.forEach((r, i) => {
+        const angle = 2 * Math.PI * i / edge.length
+        ctx.lineTo(256 - 200 * r * Math.cos(angle), 256 - 200 * r * Math.sin(angle))
+      })
+      ctx.filter = 'blur(4px)'
+      ctx.fillStyle = 'white'
+      ctx.fill()
+      mask.needsUpdate = true
+      previous = radius
+    }
+    return 200 / (512 * radius)
+  }
+  return { mask, scale }
+}
+
 // A soft canopy frames the patch of daylight reflected by the still water.
 export function reflectedSky() {
   const sky = createCanvasContext(768)

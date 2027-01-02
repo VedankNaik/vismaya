@@ -63,7 +63,9 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
     // Settling starts when even the longest hold has released.
     const delay = 0.84
     const slowReturn = 1.12
-    if (elapsed >= delay + slowReturn) phase = 'Settling'
+    const afterReturn = elapsed - delay - slowReturn
+    if (afterReturn >= 0) phase = 'Settling'
+    const settled = smooth(afterReturn / 1.4)
     const advance = 0.18 * smooth((spread.progress - 0.68) / 0.14)
     // The shorter runs against the grain hold longest. Scale delay
     // and return time by the same capillary interval as the free rim.
@@ -75,10 +77,11 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
       // Finish the local spread early with zero radial speed at pinning.
       const p = Math.min(1, spread.progress + advance * hold)
       const reach = advance ? Math.sqrt(p * (2 - p) / (spread.progress * (2 - spread.progress))) : 1
-      const radius = reach * (1 + pinning * (edge - 1)) * (1 - (0.12 - 0.05 * hold) * smooth(q))
+      const peak = 1 + pinning * (edge - 1)
+      const radius = reach * peak * (1 - (0.12 - 0.05 * hold) * smooth(q))
       // Water piles up behind a retracting edge. Use the normalized
       // speed of its smooth return, zero at both ends of the motion.
-      return { radius, surge: 4 * q * (1 - q) }
+      return { radius, peak, surge: 4 * q * (1 - q) }
     }
     const lip = (r: number) => elapsed ? 1.1 * ridge(r, 0.78, 0.095) : 0
     // Dissipate the reflected waves as the last pinned sectors return.
@@ -94,12 +97,14 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
       // Leave the incoming body above a thin layer feeding a rounded
       // leading rim. Its water joins the waves as spreading slows down.
       const taper = 1 - Math.exp(-3.4 * (1 - r * r))
-      if (waves === 1) return taper
+      // Let the outer slope relax into the wet stone once the last
+      // sectors have stopped. The shallow skirt meets the bed tangentially.
+      if (waves === 1) return taper * (1 - settled) + (1 - r ** 4) ** 1.5 * settled
       const body = (1 - r ** (4 - 2 * feeding)) ** 3
       const layer = (0.15 + 0.15 * feeding * ridge(r, 0.86, 0.09)) * (1 - Math.exp(-5 * (1 - r * r)))
       return (1 - skirt) * cap + skirt * ((1 - waves) * (body + layer) + waves * taper)
     }
-    return { footprint: diameter, profile, shapeTime, airborne, gap, phase, sheet: waves, pinning, wetRadius, rim, lip, waveWeight,
+    return { footprint: diameter, profile, shapeTime, airborne, gap, phase, sheet: waves, pinning, wetRadius, rim, lip, waveWeight, settled,
       progress: spread.progress, pinnedRadius: spreadScale * (1 + runout) / 2, waveAge: Math.max(0, age - 0.48 * timeToMax) }
   }
   const centre = 0.8 - 0.35 * inward

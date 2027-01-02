@@ -4,7 +4,7 @@ import {
 } from 'three/webgpu'
 import { color, mix, positionWorld, smoothstep, positionGeometry, normalWorldGeometry, normalWorld, vec3, cameraPosition,
   vec2, texture, uniform, distance, reflect, refract } from 'three/tsl'
-import { reflectedSky, stoneFrequency, stoneTextures } from './daylight'
+import { reflectedSky, stoneFrequency, stoneTextures, wetTrace } from './daylight'
 import { prototypeRelease } from './flight'
 import type { Release } from './formation'
 import { createSource } from './source'
@@ -174,7 +174,13 @@ export function createScene() {
   const contactRadius = uniform(0)
   const contactWeight = uniform(0)
   const rim = smoothstep(0, 0.0006, fromImpact.sub(contactRadius).abs()).oneMinus().mul(contactWeight)
-  const wet = smoothstep(0, mix(0.0015, 0.00024, stoneFilm), reach.sub(fromImpact)).max(rim)
+  const trace = wetTrace()
+  const traceScale = uniform(0)
+  const traceUV = positionWorld.xz.sub(dropCenter.xz).mul(traceScale).add(0.5)
+  const coverage = texture(trace.mask, traceUV).a
+  const damp = smoothstep(0.14, 0.86, coverage.mul(grain.oneMinus().add(0.5))).mul(0.86)
+  const wet = mix(smoothstep(0, mix(0.0015, 0.00024, stoneFilm), reach.sub(fromImpact)).max(rim),
+    damp, traceScale.min(1))
   const wetReflectance = 0.23
   stone.colorNode = sample.mul(edge.mul(0.7).add(0.3)).mul(shade).mul(mix(1, wetReflectance, wet))
 
@@ -282,6 +288,7 @@ export function createScene() {
   const slideLight = mix(transmission, color(0x88a5a8), 0.35)
   const compression = uniform(0)
   const natural = uniform(0)
+  const settled = uniform(0)
   const incomingLight = lens(positionWorld.sub(dropCenter).div(axes).normalize())
   // A shallow film transmits the damp mineral texture underneath it.
   const stoneLight = mix(sample.mul(0.28), transmission, 0.18)
@@ -296,11 +303,15 @@ export function createScene() {
   // sky dominates. Fade both mirror and glint at the thin outer edge.
   const clearView = smoothstep(0, 0.4, ray.y.abs()).mul(natural)
   const shallow = smoothstep(0, 0.005, path).oneMinus().mul(clearView)
-  const floor = rockAt(floorUV).sample.mul(mix(wetReflectance, 0.56, shallow))
+  // Where the settled layer thins into the trace, restore the damp
+  // mineral colour and let the rough surface break up the reflection.
+  const fringe = smoothstep(0, beadRadius.mul(0.32), thickness).oneMinus().mul(settled)
+  const floor = rockAt(floorUV).sample.mul(mix(mix(wetReflectance, 0.56, shallow), 0.34, fringe))
   const daylight = smoothstep(0, 0.25, bridgeRay.y).mul(lab.oneMinus())
   const skyGain = mix(2.7, 0.8, clearView)
   const reflectedSkyLight = reflection.mul(daylight.mul(skyGain).add(1))
   const sheenWeight = mix(1, smoothstep(0, beadRadius.mul(0.15), thickness), natural)
+    .mul(fringe.mul(grain.add(0.5)).oneMinus().clamp())
   const waterLight = mix(floor, reflectedSkyLight, bridgeFresnel.mul(sheenWeight))
   const filmLight = mix(sheetLight, waterLight, recoilFilm)
   // The skirt sees the stone first. Keep the curved body above it
@@ -325,6 +336,7 @@ export function createScene() {
     const age = Math.max(0, Math.round((time - contact) * 1e6) / 1e6)
     const recoil = onStone && (stone === 'Natural' || stone === 'Repellent')
     const response = recoil && time >= contact ? stoneProfile(release, age, stone === 'Repellent') : undefined
+    traceScale.value = 0
     const feed = formation?.sample(time, response?.airborne)
     const pendant = feed?.pendant
     source.group.position.copy(landing[surface])
@@ -366,6 +378,7 @@ export function createScene() {
       drop.scale.set(horizontal, vertical, horizontal)
       compression.value = deposit.compression
       natural.value = response && stone === 'Natural' ? 1 : 0
+      settled.value = response?.settled ?? 0
       if (response) {
         // Follow the collapsing pole on stone. The coated drop keeps
         // its original transition back to the flight lens at lift-off.
@@ -383,6 +396,7 @@ export function createScene() {
       contactWeight.value = wetRadius.value = rippleStrength.value = 0
       if (uptake) wetRadius.value = deposit.footprint * (0.54 + 0.17 * Math.sqrt(uptake.absorbed / release.volume))
       if (response) wetRadius.value = response.wetRadius
+      if (response && deposit.traceEdge) traceScale.value = trace.scale(response.pinnedRadius, deposit.traceEdge)
       return { ...incoming, volume: 0, deposit }
     }
     const soaking = onStone && !recoil && time >= contact

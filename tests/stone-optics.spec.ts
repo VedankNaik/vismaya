@@ -45,4 +45,6 @@ test('mineral grain stays legible through the shallow sheet on uncoated stone', 
   expect(dry).toBeGreaterThan(5)
   await page.getByRole('slider').fill('159000')
   expect(await grainContrast()).toBeGreaterThan(0.5 * dry)
+  await page.getByRole('slider').fill('250000')
+  expect(await grainContrast()).toBeGreaterThan(0.5 * dry)
 })
