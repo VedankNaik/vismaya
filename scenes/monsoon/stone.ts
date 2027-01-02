@@ -99,7 +99,7 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
       const taper = 1 - Math.exp(-3.4 * (1 - r * r))
       // Let the outer slope relax into the wet stone once the last
       // sectors have stopped. The shallow skirt meets the bed tangentially.
-      if (waves === 1) return taper * (1 - settled) + (1 - r ** 4) ** 1.5 * settled
+      if (waves === 1) return taper * (1 - settled) + (1 - r ** 5.25) ** 1.4 * settled
       const body = (1 - r ** (4 - 2 * feeding)) ** 3
       const layer = (0.15 + 0.15 * feeding * ridge(r, 0.86, 0.09)) * (1 - Math.exp(-5 * (1 - r * r)))
       return (1 - skirt) * cap + skirt * ((1 - waves) * (body + layer) + waves * taper)

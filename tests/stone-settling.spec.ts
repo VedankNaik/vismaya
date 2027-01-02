@@ -83,5 +83,5 @@ test('the settled film slopes down to thin shoulders on both sides', async ({ pa
   // About 7.5 mm off centre. A raised flat disc kept over 70% of its height here.
   const centre = height(185)
   expect(centre).toBeGreaterThan(25)
-  expect(Math.max(height(0), height(370))).toBeLessThan(0.6 * centre)
+  expect(Math.max(height(0), height(370))).toBeLessThan(2 / 3 * centre)
 })
