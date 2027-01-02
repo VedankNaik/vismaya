@@ -47,7 +47,7 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
   const airborne = coated && age >= lift && age < landing
   const gap = airborne ? gravity / 2 * (age - lift) * (landing - age) : 0
   let phase = age < timeToMax ? 'Spreading' : 'Recoiling'
-  if (age >= lift) phase = coated ? 'Return' : 'Settling'
+  if (coated && age >= lift) phase = 'Return'
   if (airborne) phase = age < lift + flight / 2 ? 'Rising' : 'Falling'
   const spread = initialSpread(shapeTime, timeToMax, spreadScale)
   const waveTime = (age - timeToMax) / recoilTime
@@ -59,8 +59,30 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
     // only once the incoming body is feeding the sheet.
     const runout = 0.14 * smooth((spreadScale / release.diameter - 1.65) / 0.6)
     const diameter = spread.diameter * (1 + runout * smooth((spread.progress - 0.13) / 0.55))
-    const footprint = diameter * (1 - 0.045 * inward)
     const pinning = 0.8 * sheet
+    // Settling starts when even the longest hold has released.
+    const delay = 0.84
+    const slowReturn = 1.12
+    if (elapsed >= delay + slowReturn) phase = 'Settling'
+    const advance = 0.18 * smooth((spread.progress - 0.68) / 0.14)
+    // The shorter runs against the grain hold longest. Scale delay
+    // and return time by the same capillary interval as the free rim.
+    function rim(edge: number) {
+      const hold = smooth(0.5 - 7 * (edge - 1))
+      const duration = 0.8 + (slowReturn - 0.8) * hold
+      const q = Math.max(0, Math.min(1, (elapsed - delay * hold) / duration))
+      // Retain the common approach until the skirt is fully fed.
+      // Finish the local spread early with zero radial speed at pinning.
+      const p = Math.min(1, spread.progress + advance * hold)
+      const reach = advance ? Math.sqrt(p * (2 - p) / (spread.progress * (2 - spread.progress))) : 1
+      const radius = reach * (1 + pinning * (edge - 1)) * (1 - (0.12 - 0.05 * hold) * smooth(q))
+      // Water piles up behind a retracting edge. Use the normalized
+      // speed of its smooth return, zero at both ends of the motion.
+      return { radius, surge: 4 * q * (1 - q) }
+    }
+    const lip = (r: number) => elapsed ? 1.1 * ridge(r, 0.78, 0.095) : 0
+    // Dissipate the reflected waves as the last pinned sectors return.
+    const waveWeight = Math.exp(-1.4 * Math.max(0, elapsed - 1) ** 2)
     const wetRadius = diameter / 2 * (1 - 0.1 * pinning)
     // Time the skirt by the descent of the incoming equator. Smaller
     // drops reach it later as a fraction of the time to maximum spread.
@@ -77,7 +99,7 @@ export function stoneProfile(release: Release, age: number, coated: boolean) {
       const layer = (0.15 + 0.15 * feeding * ridge(r, 0.86, 0.09)) * (1 - Math.exp(-5 * (1 - r * r)))
       return (1 - skirt) * cap + skirt * ((1 - waves) * (body + layer) + waves * taper)
     }
-    return { footprint, profile, shapeTime, airborne, gap, phase, sheet: waves, pinning, wetRadius,
+    return { footprint: diameter, profile, shapeTime, airborne, gap, phase, sheet: waves, pinning, wetRadius, rim, lip, waveWeight,
       progress: spread.progress, pinnedRadius: spreadScale * (1 + runout) / 2, waveAge: Math.max(0, age - 0.48 * timeToMax) }
   }
   const centre = 0.8 - 0.35 * inward
