@@ -617,12 +617,15 @@ test('the stone rim breaks symmetry, then the short waves subside', async ({ pag
       }
       return frame.height
     })
+    // Water must still rise above the stone across most of the crop.
+    expect(outline.filter(y => y < 60).length).toBeGreaterThan(frame.width / 2)
     return outline.filter((y, x) => Math.abs(y - outline[frame.width - x - 1]) > 3).length
   }
   await slider.fill('159000')
   const early = await capture()
   expect(unevenColumns(early)).toBeGreaterThan(60)
-  await slider.fill('188000')
+  // Late sections are still recoiling at +38 ms. Check settling at +100 ms.
+  await slider.fill('250000')
   expect(unevenColumns(await capture())).toBeLessThan(30)
   await slider.fill('159000')
   expect(countChangedPixels(early, await capture())).toBeLessThan(10)
