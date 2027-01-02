@@ -137,3 +137,21 @@ test('only the rough repellent sample ejects water at the matched impact', async
   await expect(page.getByLabel('Glass finish')).toHaveValue('Smooth')
   await expect(page.getByLabel('Wetting')).toHaveValue('OTS')
 })
+
+test('the rough glass ejection does not carry over to uncoated stone at the same impact speed', async ({ page }) => {
+  const contact = await comparison(page)
+  const supplied = 7.238 // µL for the 2.4 mm comparison drop
+  const slider = page.getByRole('slider')
+  for (const detail of ['Full', 'Reduced']) {
+    await page.getByLabel('Bead detail').selectOption(detail)
+    await slider.fill(String(contact + 12_000))
+    expect(await reading(page, 'In flight')).toBeGreaterThan(0)
+    await button(page, 'Stone').click()
+    await slider.fill(String(contact + 12_000))
+    expect(await reading(page, 'Impact speed')).toBeCloseTo(2.05, 3)
+    await expect(page.getByLabel('Porous stone')).toContainText(/Experimental.*deposition assumed.*splash threshold unknown/i)
+    expect(await reading(page, 'Ejected')).toBe(0)
+    expect(Math.abs(await reading(page, 'On stone') - supplied) / supplied).toBeLessThan(0.01)
+    await button(page, 'Glass').click()
+  }
+})

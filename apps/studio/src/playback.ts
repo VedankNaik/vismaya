@@ -131,7 +131,8 @@ export function setupPlayback(placeDrop: ReturnType<typeof createScene>['placeDr
         dd.textContent = millimetres(radii?.[i] ?? 0)
       })
     }
-    document.querySelector('#stone-validity')!.textContent = stone === 'Natural' ? 'Experimental · 10 µm surface trace · No uptake or splash'
+    document.querySelector('#stone-validity')!.textContent = stone === 'Natural'
+      ? 'Experimental · Deposition assumed · Splash threshold unknown for this stone · 10 µm surface trace · No uptake'
       : stone === 'Repellent' ? 'Experimental · One bounce to the next contact · No residue'
       : !limestone ? 'Choose Savonnières for uptake with the current release.'
       : limestoneImpact(release).reference ? 'Lee, 2 mm at 1 m/s · Calibrated peak and pinning · Approximated early spread, height, recoil and uptake'

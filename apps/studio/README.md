@@ -24,6 +24,8 @@ Version 1 uses model `monsoon-single-drop-1`, seed 1, room-temperature water and
 
 ## Compare deposition and splash
 
+On **Uncoated stone**, Inspector flags [deposition as an assumption](../../research/monsoon/stone-splash.md). A crest can rise while the rim stays attached. **Ejected** stays at zero because the splash threshold for this stone is unknown.
+
 Choose **Glass** and **2.05 m/s comparison** in the inspector. Jump to contact, then step to +3 and +12 ms in **Surface-level**. Change **Glass finish** between 120 grit and Smooth without moving the clock. **Bead detail** changes tessellation. See the [breakup comparison](../../research/monsoon/splash.md) for secondary flights and water accounting.
 
 ## Watch the puddle refill
