@@ -12,6 +12,8 @@ Press **Reset**, select **Surface-level** and set **Speed** to **1/16×**. Press
 
 For a full bounce choose **Stone sample → Water-repellent coating**, then **Tracking**, **Contact** and **Play**. Playback ends at the next touch. **Uncoated stone** is the default and holds at +100 ms. Both are [experimental responses](../../research/monsoon/stone.md). Choose **Original preview** for the earlier compression and wet mark, or **Savonnières** for porous uptake.
 
+At the uncoated hold, orbit in **Macro** to follow the [wet trace](../../research/monsoon/stone-settling.md) beside the crack. **On stone** includes both the mobile film and water caught in the exposed grain. **Contact diameter** and the four radii measure the mobile film. Reset clears both.
+
 ## Reopen a local experiment
 
 Open **Inspector** and click **Save experiment**. The JSON records the last applied inputs and the displayed frame. Edit fields and press **Apply release** or **Start feed** first if those changes should be included. Choose **Load JSON** to restore the paused frame, including a manually orbited or flown camera. The file stays on the device. Unsupported versions, out-of-range settings, times beyond the run and files larger than 16 KiB leave the current experiment intact.
